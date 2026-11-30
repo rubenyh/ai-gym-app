@@ -1,0 +1,74 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import { Button } from '@/components/form';
+import { haptic } from '@/design/haptics';
+
+import { Chip, PressableButton, ProgressRing, XpBar } from './index';
+
+jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
+
+describe('PressableButton', () => {
+  it('calls onPress once and fires a light haptic for primary', async () => {
+    const onPress = jest.fn();
+    await render(<PressableButton label="Save" onPress={onPress} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith('light');
+  });
+
+  it('ignores presses and reports busy while busy', async () => {
+    const onPress = jest.fn();
+    await render(<PressableButton label="Save" onPress={onPress} busy />);
+    const button = screen.getByRole('button', { name: 'Save' });
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(button.props.accessibilityState).toMatchObject({ busy: true });
+  });
+
+  it('ignores presses while disabled', async () => {
+    const onPress = jest.fn();
+    await render(<PressableButton label="Save" onPress={onPress} disabled />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('XpBar', () => {
+  it('exposes progressbar value', async () => {
+    await render(<XpBar value={150} max={300} label="Level 2" />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 300, now: 150 });
+    expect(bar.props.accessibilityLabel).toBe('Level 2');
+  });
+
+  it('clamps now to [0, max]', async () => {
+    await render(<XpBar value={-5} max={300} label="Level 2" />);
+    expect(screen.getByRole('progressbar').props.accessibilityValue.now).toBe(0);
+  });
+});
+
+describe('ProgressRing', () => {
+  it('clamps now to max', async () => {
+    await render(<ProgressRing value={5} max={3} label="Weekly" />);
+    expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ min: 0, max: 3, now: 3 });
+  });
+});
+
+describe('Chip', () => {
+  it('exposes selected state and presses', async () => {
+    const onPress = jest.fn();
+    await render(<Chip label="Push" selected onPress={onPress} />);
+    const chip = screen.getByRole('button', { name: 'Push' });
+    expect(chip.props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(chip);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('legacy Button', () => {
+  it('still renders its label with the button role', async () => {
+    await render(<Button label="Go" onPress={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Go' })).toBeTruthy();
+    expect(screen.getByText('Go')).toBeTruthy();
+  });
+});

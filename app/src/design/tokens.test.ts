@@ -26,6 +26,7 @@ describe.each(['light', 'dark'] as const)('palette %s', (scheme) => {
     ['brand', 'background'],
     ['brand', 'backgroundElement'],
     ['success', 'backgroundElement'],
+    ['brandDeep', 'background'],
   ];
 
   it.each(text)('%s on %s is >= 4.5:1', (fg, bg) => {

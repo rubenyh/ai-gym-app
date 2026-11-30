@@ -5,6 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { borderWidth, radii } from '@/design/tokens';
+import { useTheme } from '@/hooks/use-theme';
+
+import { Card as UiCard } from './card';
 
 /** Scrollable screen body for screens whose title lives in the navigator header. */
 export function Screen({ children }: { children: ReactNode }) {
@@ -20,11 +24,7 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return (
-    <ThemedView type="backgroundElement" style={[styles.card, style]}>
-      {children}
-    </ThemedView>
-  );
+  return <UiCard style={style}>{children}</UiCard>;
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
@@ -49,6 +49,7 @@ export function SmallButton({
   disabled?: boolean;
   selected?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,9 +59,17 @@ export function SmallButton({
       {...(Platform.OS === 'web' ? { 'aria-pressed': selected } : {})}
       disabled={disabled}
       onPress={onPress}>
-      <ThemedView type={selected ? 'backgroundSelected' : 'background'} style={[styles.small, disabled && styles.disabled]}>
+      <View
+        style={[
+          styles.small,
+          {
+            backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
+            borderColor: selected ? theme.brand : theme.border,
+          },
+          disabled && styles.disabled,
+        ]}>
         <ThemedText type="smallBold">{label}</ThemedText>
-      </ThemedView>
+      </View>
     </Pressable>
   );
 }
@@ -103,9 +112,8 @@ export function Row({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: Spacing.four, gap: Spacing.three },
-  card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   chipBlock: { gap: Spacing.one },
-  small: { minHeight: 44, minWidth: 44, paddingHorizontal: Spacing.three, borderRadius: Spacing.three, justifyContent: 'center', alignItems: 'center' },
+  small: { minHeight: 44, minWidth: 44, paddingHorizontal: Spacing.three, borderRadius: radii.md, borderWidth, justifyContent: 'center', alignItems: 'center' },
   disabled: { opacity: 0.5 },
 });

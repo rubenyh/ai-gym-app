@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText, useAccentColors } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { PressableButton } from '@/components/ui/pressable-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -94,17 +95,7 @@ export function Button({
   busy?: boolean;
   variant?: 'primary' | 'secondary';
 }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      onPress={onPress}>
-      <ThemedView type={variant === 'primary' ? 'backgroundSelected' : 'background'} style={styles.button}>
-        {busy ? <ActivityIndicator /> : <ThemedText type="smallBold">{label}</ThemedText>}
-      </ThemedView>
-    </Pressable>
-  );
+  return <PressableButton label={label} onPress={onPress} busy={busy} variant={variant} />;
 }
 
 export function FormMessage({ text, tone = 'error' }: { text?: string | null; tone?: 'error' | 'info' }) {
@@ -128,7 +119,6 @@ const styles = StyleSheet.create({
   input: { minHeight: 44, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, fontSize: 16 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { minHeight: 44, minWidth: 44, paddingHorizontal: Spacing.three, borderRadius: Spacing.three, justifyContent: 'center', alignItems: 'center' },
-  button: { minHeight: 48, borderRadius: Spacing.three, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.three },
 });
 
 /** Padding that gives inline text links a 44pt touch target (NFR-06). */
