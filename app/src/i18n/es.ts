@@ -73,6 +73,8 @@ export const es: Record<MessageKey, Message> = {
   'logger.noExercises': 'Aún no hay ejercicios. Añade uno para empezar a registrar.',
   'logger.up': 'Subir',
   'logger.down': 'Bajar',
+  'logger.removeSetTitle': '¿Quitar serie?',
+  'logger.removeSetBody': 'La serie {n} se quitará de este entrenamiento.',
   'logger.remove': 'Quitar',
   'logger.moveUp': 'Subir {name}',
   'logger.moveDown': 'Bajar {name}',

@@ -74,6 +74,8 @@ export const en = {
   'logger.noExercises': 'No exercises yet. Add one to start logging.',
   'logger.up': 'Up',
   'logger.down': 'Down',
+  'logger.removeSetTitle': 'Remove set?',
+  'logger.removeSetBody': 'Set {n} will be removed from this workout.',
   'logger.remove': 'Remove',
   'logger.moveUp': 'Move {name} up',
   'logger.moveDown': 'Move {name} down',

@@ -13,14 +13,18 @@ import { radii } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
 import { createTranslator, useT, type Translate } from '@/i18n';
 
-import { parseReps } from './common';
+import { confirmDestructive, parseReps } from './common';
 
 export type SetRowHandlers = {
   onCommitReps: (reps: number | null) => void;
   onCommitLoad: (grams: number | null) => void;
-  onToggle: (completed: boolean) => void;
+  /** Returns false when the write failed (nothing changed); void/true otherwise. */
+  onToggle: (completed: boolean) => boolean | void;
   onRemove: () => void;
 };
+
+/** Fixed-width columns (index, inputs, check) stop scaling here so values never clip at large system text. */
+export const FONT_CAP = 1.4;
 
 const english = createTranslator('en');
 
@@ -127,7 +131,8 @@ export function SetRow({
     if (requested.current !== null && requested.current !== set.completed) return;
     if (set.completed) {
       requested.current = false;
-      return handlers.onToggle(false);
+      if (handlers.onToggle(false) === false) requested.current = null;
+      return;
     }
     const reps = commitReps();
     if (reps === undefined || !commitLoad()) return;
@@ -136,9 +141,17 @@ export function SetRow({
       return;
     }
     requested.current = true;
-    handlers.onToggle(true);
+    if (handlers.onToggle(true) === false) {
+      // The write failed: allow a retry and give no success feedback.
+      requested.current = null;
+      return;
+    }
     // Feedback only after the write returned; it is never awaited.
     haptic('select');
+  }
+
+  function confirmRemove() {
+    confirmDestructive(t('logger.removeSetTitle'), t('logger.removeSetBody', { n }), t('logger.remove'), handlers.onRemove, t('logger.cancel'));
   }
 
   const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }];
@@ -149,7 +162,7 @@ export function SetRow({
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <ThemedText type="number" style={styles.index}>
+        <ThemedText type="number" maxFontSizeMultiplier={FONT_CAP} style={styles.index}>
           {n}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
@@ -165,7 +178,9 @@ export function SetRow({
             onSubmitEditing={commitLoad}
             placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : '—'}
             placeholderTextColor={theme.textSecondary}
-            style={[inputStyle, styles.col, styles.numberInput]}
+            maxFontSizeMultiplier={FONT_CAP}
+            maxFontSizeMultiplier={FONT_CAP}
+          style={[inputStyle, styles.col, styles.numberInput]}
           />
         ) : (
           <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.bodyweight')} style={[styles.col, styles.center]}>
@@ -179,9 +194,10 @@ export function SetRow({
           onChangeText={setRepsText}
           onBlur={commitReps}
           // Web: Enter in the last field completes the set. Native keeps commit-only (the keyboard "done" key).
-          onSubmitEditing={web ? toggle : commitReps}
+          onSubmitEditing={web && !set.completed ? toggle : commitReps}
           placeholder={set.targetReps !== null ? String(set.targetReps) : '0'}
           placeholderTextColor={theme.textSecondary}
+          maxFontSizeMultiplier={FONT_CAP}
           style={[inputStyle, styles.col, styles.numberInput]}
         />
         <Animated.View style={sink.animatedStyle}>
@@ -202,14 +218,14 @@ export function SetRow({
             ]}>
             {set.completed ? (
               <Animated.View entering={pop}>
-                <ThemedText type="heading" style={{ color: theme.onBrand }}>
+                <ThemedText type="heading" maxFontSizeMultiplier={FONT_CAP} style={{ color: theme.onBrand }}>
                   ✓
                 </ThemedText>
               </Animated.View>
             ) : null}
           </Pressable>
         </Animated.View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={handlers.onRemove} style={styles.more}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={confirmRemove} style={styles.more}>
           <ThemedText type="heading" themeColor="textSecondary">
             …
           </ThemedText>

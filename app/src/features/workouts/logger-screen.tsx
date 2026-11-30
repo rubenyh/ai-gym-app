@@ -89,11 +89,13 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
     [repos, exerciseKeys, sessionId],
   );
 
-  const run = (write: () => void) => {
+  const run = (write: () => void): boolean => {
     try {
       write();
+      return true;
     } catch (e) {
       Alert.alert(t('logger.couldNotSave'), errorMessage(e));
+      return false;
     }
   };
 

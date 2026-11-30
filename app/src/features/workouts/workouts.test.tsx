@@ -239,14 +239,58 @@ describe('set completion', () => {
     jest.restoreAllMocks();
   });
 
-  it('removes a set from the Remove set action', async () => {
+  it('removes a set only after confirming, and not when cancelled', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const onRemove = jest.fn();
     const set = makeSession().exercises[0].sets[0];
     await render(
       <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove }} />,
     );
     await fireEvent.press(screen.getByLabelText('Remove set 1'));
+    expect(onRemove).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    buttons.find((b) => b.style === 'cancel')!.onPress?.();
+    expect(onRemove).not.toHaveBeenCalled();
+    buttons.find((b) => b.style === 'destructive')!.onPress?.();
     expect(onRemove).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
+  it('retries after a failed write and gives no haptic for it', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn().mockReturnValueOnce(false);
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+    );
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(haptic).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(haptic).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter in reps on web commits instead of un-completing a completed set', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const set = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    const onCommitReps = jest.fn();
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Set 1 reps'), '9');
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onCommitReps).toHaveBeenCalledWith(9);
+    expect(onToggle).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  it('caps font scaling on the fixed-width columns', async () => {
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() }} />,
+    );
+    expect(screen.getByLabelText('Set 1 reps').props.maxFontSizeMultiplier).toBe(1.4);
+    expect(screen.getByLabelText('Set 1 Weight (kg)').props.maxFontSizeMultiplier).toBe(1.4);
   });
 
   it('wraps long exercise names instead of truncating them', async () => {
