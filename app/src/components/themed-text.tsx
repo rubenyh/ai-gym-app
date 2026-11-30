@@ -1,13 +1,14 @@
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
+import { palette } from '@/design/tokens';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Accent text colors with >= 4.5:1 contrast on background and backgroundElement in each scheme (NFR-06). */
 export const AccentColors = {
-  light: { link: '#1A5FD0', error: '#C62828' },
-  dark: { link: '#6EA8FF', error: '#FF8A80' },
+  light: { link: palette.light.link, error: palette.light.danger },
+  dark: { link: palette.dark.link, error: palette.dark.danger },
 } as const;
 
 export function useAccentColors() {
