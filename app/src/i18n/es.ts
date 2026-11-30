@@ -8,4 +8,10 @@ export const es: Record<MessageKey, Message> = {
   'tabs.progress': 'Progreso',
   'home.greeting': 'Hola, {name}',
   'common.sets': { one: '{count} serie', other: '{count} series' },
+  'characters.petLabel': 'Mascota, etapa {stage}: {name}',
+  'characters.coachLabel': 'Coach',
+  'pet.stage1': 'Chispa',
+  'pet.stage2': 'Novato',
+  'pet.stage3': 'Forzudo',
+  'pet.stage4': 'Titán',
 };

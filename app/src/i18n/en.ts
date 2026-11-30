@@ -9,6 +9,12 @@ export const en = {
   'tabs.progress': 'Progress',
   'home.greeting': 'Hi, {name}',
   'common.sets': { one: '{count} set', other: '{count} sets' },
+  'characters.petLabel': 'Pet, stage {stage}: {name}',
+  'characters.coachLabel': 'Coach',
+  'pet.stage1': 'Spark',
+  'pet.stage2': 'Rookie',
+  'pet.stage3': 'Lifter',
+  'pet.stage4': 'Titan',
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

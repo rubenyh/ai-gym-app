@@ -5,11 +5,13 @@ import { FormScreen } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
 import { Muted, PENDING_LABEL, Section } from '@/features/progress/ui';
 import { useProgressData } from '@/features/progress/use-progress-data';
+import { useT } from '@/i18n';
 
 import { badgeDescription, badgeLabel, rules } from './rules';
 
 /** Badges come only from the server summary; locked ones list their rule (GAME-01/02). */
 export function AchievementsScreen() {
+  const t = useT();
   const { summary, progression: p } = useProgressData();
   const unlocked = new Map((summary?.badges ?? []).map((b) => [b.badgeId, b.unlockedAt]));
 
@@ -21,8 +23,8 @@ export function AchievementsScreen() {
           const stage = i + 1;
           const open = p.petStage >= stage;
           return (
-            <ThemedText key={level} type="small" accessibilityLabel={`${petStageName(stage)}, level ${level}, ${open ? 'unlocked' : 'locked'}`}>
-              {open ? '✓' : '🔒'} {petStageName(stage)} — level {level}
+            <ThemedText key={level} type="small" accessibilityLabel={`${petStageName(stage, t)}, level ${level}, ${open ? 'unlocked' : 'locked'}`}>
+              {open ? '✓' : '🔒'} {petStageName(stage, t)} — level {level}
             </ThemedText>
           );
         })}

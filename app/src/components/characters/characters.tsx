@@ -1,72 +1,128 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useState, type ReactNode } from 'react';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { useEntering } from '@/design/motion';
+import { useT } from '@/i18n';
 
-import { PET_FRAME, petStageName } from './pet';
-import { RivePet } from './rive-pet';
+import { RIVE_FILES } from './assets';
+import { CoachArt } from './coach-art';
+import { clampPetStage, riveValues, RIVE_CONTRACT, type CharacterKind, type CoachMood, type PetMood, type RiveValues } from './contract';
+import { petStageName } from './pet';
+import { PetArt } from './pet-art';
+import { RiveCharacter } from './rive-character';
 
 export { petStageName };
+export type { CoachMood, PetMood };
 
 /*
- * Character placeholders (GAME-02). Final pet/coach art and personality are open item O-03; rating.riv is
- * an MIT sample (assets/rive/ATTRIBUTION.md) used only to prove the Rive pipeline. Animation projects game
- * state, it never owns it: the static view below is the always-usable fallback (NFR-06).
+ * Pet and coach (GAME-02): Rive when the character's .riv is registered in `assets.ts`, otherwise the original
+ * static art. Reduced motion, `forceStatic` or any Rive error also show the static art (NFR-06). Animation
+ * projects game state; it never owns it.
  */
 
-function StaticPet({ stage }: { stage: number }) {
-  const name = petStageName(stage);
-  return (
-    <View
-      testID="pet-static"
-      accessible
-      accessibilityLabel={`Pet, stage ${stage}: ${name} (placeholder art)`}
-      style={[styles.frame, styles.pet]}>
-      <ThemedText type="title">{'●'.repeat(Math.max(stage, 1))}</ThemedText>
-      <ThemedText type="smallBold">{name}</ThemedText>
-    </View>
-  );
-}
+type CharacterProps = {
+  kind: CharacterKind;
+  label: string;
+  values: RiveValues;
+  celebrateSignal: number;
+  forceStatic: boolean;
+  size: number;
+  art: ReactNode;
+};
 
-/** Pet for the current stage. Reduced motion or any Rive error shows the static, labelled view. */
-export function PetCharacter({ stage, forceStatic = false }: { stage: number; forceStatic?: boolean }) {
+function Character({ kind, label, values, celebrateSignal, forceStatic, size, art }: CharacterProps) {
   const reduceMotion = useReducedMotion();
   const [failed, setFailed] = useState(false);
-  const label = (
-    <ThemedText type="small" themeColor="textSecondary">
-      {petStageName(stage)} · placeholder character (final art pending)
-    </ThemedText>
-  );
-  if (forceStatic || reduceMotion || failed) return <View style={styles.wrap}><StaticPet stage={stage} />{label}</View>;
+  const onFail = useCallback(() => setFailed(true), []);
+  const pop = useEntering('pop');
+  // Pop only for increments after mount, not for a signal the screen already had when it rendered.
+  const [mountedSignal] = useState(celebrateSignal);
+  const file = RIVE_FILES[kind];
+  const frame = { width: size, height: size };
+
+  if (file === null || reduceMotion || forceStatic || failed) {
+    return (
+      <Animated.View
+        key={celebrateSignal}
+        entering={celebrateSignal !== mountedSignal ? pop : undefined}
+        testID={`${kind}-static`}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={label}
+        style={frame}>
+        {art}
+      </Animated.View>
+    );
+  }
+  const contract = RIVE_CONTRACT[kind];
   return (
-    <View style={styles.wrap}>
-      <RivePet stage={stage} onFail={() => setFailed(true)} />
-      {label}
-    </View>
+    <RiveCharacter
+      file={file}
+      artboard={contract.artboard}
+      viewModel={contract.viewModel}
+      values={values}
+      celebrateTrigger="celebrate"
+      celebrateSignal={celebrateSignal}
+      tapTrigger="tap"
+      label={label}
+      size={frame}
+      testID={`${kind}-rive`}
+      onFail={onFail}
+    />
   );
 }
 
-/** Visually distinct coach placeholder (static; exported for the coach feature). */
-export function CoachCharacter({ size = 96 }: { size?: number }) {
+export function PetCharacter({
+  stage,
+  mood = 'idle',
+  celebrateSignal = 0,
+  forceStatic = false,
+  size = 160,
+}: {
+  stage: number;
+  mood?: PetMood;
+  celebrateSignal?: number;
+  forceStatic?: boolean;
+  size?: number;
+}) {
+  const t = useT();
+  const shown = clampPetStage(stage);
   return (
-    <View
-      testID="coach-character"
-      accessible
-      accessibilityLabel="Coach (placeholder character)"
-      style={[styles.coach, { width: size, height: size, borderRadius: size / 4 }]}>
-      <ThemedText type="subtitle" style={styles.coachText}>
-        C
-      </ThemedText>
-    </View>
+    <Character
+      kind="pet"
+      label={t('characters.petLabel', { stage: shown, name: petStageName(shown, t) })}
+      values={riveValues({ kind: 'pet', stage: shown, mood })}
+      celebrateSignal={celebrateSignal}
+      forceStatic={forceStatic}
+      size={size}
+      art={<PetArt stage={shown} size={size} />}
+    />
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: Spacing.one },
-  frame: PET_FRAME,
-  pet: { alignItems: 'center', justifyContent: 'center', borderRadius: 60, backgroundColor: '#FFE8A3' },
-  coach: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#2F6FED' },
-  coachText: { color: '#ffffff' },
-});
+export function CoachCharacter({
+  mood = 'idle',
+  talking = false,
+  celebrateSignal = 0,
+  size = 96,
+  forceStatic = false,
+}: {
+  mood?: CoachMood;
+  talking?: boolean;
+  celebrateSignal?: number;
+  size?: number;
+  forceStatic?: boolean;
+}) {
+  const t = useT();
+  return (
+    <Character
+      kind="coach"
+      label={t('characters.coachLabel')}
+      values={riveValues({ kind: 'coach', mood, talking })}
+      celebrateSignal={celebrateSignal}
+      forceStatic={forceStatic}
+      size={size}
+      art={<CoachArt mood={mood} size={size} />}
+    />
+  );
+}

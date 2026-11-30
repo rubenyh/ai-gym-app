@@ -1,7 +1,8 @@
-export const PET_FRAME = { width: 160, height: 120 };
+import type { MessageKey, Translate } from '@/i18n';
 
-const PET_STAGE_NAMES = ['Egg', 'Hatchling', 'Sprout', 'Champion'];
+import { clampPetStage } from './contract';
 
-export function petStageName(stage: number): string {
-  return PET_STAGE_NAMES[Math.min(Math.max(stage, 1), PET_STAGE_NAMES.length) - 1];
+/** Localized name of a pet stage (`pet.stage1..N`); the stage is clamped to the configured stages. */
+export function petStageName(stage: number, t: Translate): string {
+  return t(`pet.stage${clampPetStage(stage)}` as MessageKey);
 }
