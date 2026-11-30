@@ -176,3 +176,20 @@ describe('sessions (SESSION-01..04)', () => {
     expect(copy.origin).toBe('session');
   });
 });
+
+describe('celebrations seen (local UI state, never synced)', () => {
+  it('dedupes keys, notifies subscribers, queues no outbox op, and stays per account', () => {
+    const { repos, sqlite } = openTestRepos();
+    let notified = 0;
+    repos.subscribe(() => notified++);
+    repos.celebrations.markSeen(['a', 'a', 'b']);
+    repos.celebrations.markSeen(['b']);
+    expect([...repos.celebrations.seenKeys()].sort()).toEqual(['a', 'b']);
+    expect(notified).toBe(2);
+    expect(count(sqlite, 'outbox')).toBe(0);
+    expect(repos.outbox.hasUnsynced()).toBe(false);
+
+    // Another account's database file has its own (empty) record.
+    expect(openTestRepos().repos.celebrations.seenKeys()).toEqual([]);
+  });
+});

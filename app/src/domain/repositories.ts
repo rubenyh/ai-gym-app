@@ -148,6 +148,11 @@ export type Repositories = {
   outbox: OutboxRepository;
   /** Last server reward summary (written by the sync worker after push/pull; display only). */
   rewardCache: { get(): RewardSummary | null; set(summary: RewardSummary): void };
+  /**
+   * Keys of server-confirmed celebrations already shown on this device. Local UI state only: unlike the
+   * training repositories above, `markSeen` queues no outbox op and is never synced. Duplicate keys are ignored.
+   */
+  celebrations: { seenKeys(): string[]; markSeen(keys: readonly string[]): void };
   /** Notifies after any committed local write or applied pull page. Returns unsubscribe. */
   subscribe(listener: () => void): () => void;
 };

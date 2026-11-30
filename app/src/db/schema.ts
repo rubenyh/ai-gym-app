@@ -277,3 +277,15 @@ export const rewardCache = sqliteTable('reward_cache', {
   summary: text('summary', { mode: 'json' }).notNull(),
   fetchedAt: text('fetched_at').notNull(),
 });
+
+// ---------------------------------------------------------------- UI identity slice (GAME-01/02)
+
+/**
+ * Server-confirmed celebrations already shown on this device (stable keys such as `level:5`, `badge:<id>`,
+ * `week:<monday>`, plus `baseline:v1`). Local UI state only: no outbox op, never synced; per account because
+ * the database file is per account (D-10).
+ */
+export const celebrationsSeen = sqliteTable('celebrations_seen', {
+  key: text('key').primaryKey(),
+  seenAt: text('seen_at').notNull(),
+});

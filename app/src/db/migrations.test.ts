@@ -67,6 +67,32 @@ describe('SQLite migration upgrades (NFR-03)', () => {
     expect(repos.sync.nextOp(true)).toMatchObject({ op: { opId: '44444444-4444-4444-8444-444444444444', doc: { frozen: true } } });
     // Upgraded M1 cache rows are the account_settings aggregate (never acknowledged yet).
     expect(repos.accountSettings.get()).toMatchObject({ id: uid, visibility: 'private', serverRevision: null, pendingOps: 0 });
+    // Later tables exist on the upgraded file (0003: celebrations_seen starts empty).
+    expect(repos.celebrations.seenKeys()).toEqual([]);
+  });
+
+  it('upgrades a 0002-era database with pending outbox rows and a cached reward summary (0003 celebrations_seen)', () => {
+    const path = tempDbPath();
+    const old = new Database(path);
+    migrate(drizzle(old), { migrationsFolder: olderMigrations(3) });
+    const s1 = '22222222-2222-4222-8222-222222222222';
+    const summary = { ruleVersion: 1, totalXp: 250, level: 2, xpIntoLevel: 50, xpForNextLevel: 250, qualifyingSessions: 1, badges: [], petStages: [], awardedSessionIds: [] };
+    old.exec(`
+      INSERT INTO sessions (id, routine_id, name, status, started_at, completed_at, timezone, local_date, notes, server_revision, deleted, updated_at) VALUES
+        ('${s1}', NULL, 'A', 'completed', '2026-11-20T09:00:00.000Z', '2026-11-20T10:00:00.000Z', 'UTC', '2026-11-20', '', NULL, 0, '2026-11-20T10:00:00.000Z');
+      INSERT INTO outbox (op_id, aggregate_type, aggregate_id, action, status, base_revision, payload, attempts, created_at) VALUES
+        ('55555555-5555-4555-8555-555555555555', 'session', '${s1}', 'upsert', 'pending', NULL, NULL, 0, '2026-11-20T10:01:00.000Z');
+      INSERT INTO reward_cache VALUES (1, '${JSON.stringify(summary)}', '2026-11-20T10:02:00.000Z');`);
+    old.close();
+
+    const { repos, sqlite } = openTestRepos(path);
+    expect(repos.sessions.history().map((s) => [s.id, s.pendingOps])).toEqual([[s1, 1]]);
+    expect(repos.rewardCache.get()).toEqual(summary);
+    expect(count(sqlite, 'celebrations_seen')).toBe(0);
+    // Marking celebrations seen is local UI state: it never queues a sync op.
+    repos.celebrations.markSeen(['baseline:v1', 'level:2']);
+    expect(sqlite.prepare('SELECT op_id, status FROM outbox').all()).toEqual([{ op_id: '55555555-5555-4555-8555-555555555555', status: 'pending' }]);
+    expect(repos.sync.nextOp(true)).toMatchObject({ op: { opId: '55555555-5555-4555-8555-555555555555' } });
   });
 
   it('re-running migrations on a current database keeps training history and pending outbox rows', () => {
