@@ -1,3 +1,4 @@
+import { Platform, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { Button } from '@/components/form';
@@ -70,5 +71,32 @@ describe('legacy Button', () => {
     await render(<Button label="Go" onPress={() => {}} />);
     expect(screen.getByRole('button', { name: 'Go' })).toBeTruthy();
     expect(screen.getByText('Go')).toBeTruthy();
+  });
+});
+
+describe('web focus-visible outline', () => {
+  const original = Platform.OS;
+  afterEach(() => {
+    Platform.OS = original;
+  });
+  const outlineOf = (el: { props: { style?: unknown } }) => {
+    const style = typeof el.props.style === 'function' ? el.props.style({ pressed: false }) : el.props.style;
+    return StyleSheet.flatten(style as never)?.outlineWidth;
+  };
+
+  it.each([
+    ['PressableButton', <PressableButton key="b" label="Go" onPress={() => {}} />],
+    ['Chip', <Chip key="c" label="Go" selected={false} onPress={() => {}} />],
+  ])('%s outlines only when the target matches :focus-visible', async (_name, element) => {
+    Platform.OS = 'web';
+    await render(element);
+    const button = screen.getByRole('button', { name: 'Go' });
+    expect(outlineOf(button)).toBeUndefined();
+    await fireEvent(button, 'focus', { nativeEvent: { target: { matches: () => false } } });
+    expect(outlineOf(screen.getByRole('button', { name: 'Go' }))).toBeUndefined();
+    await fireEvent(button, 'focus', { nativeEvent: { target: { matches: (q: string) => q === ':focus-visible' } } });
+    expect(outlineOf(screen.getByRole('button', { name: 'Go' }))).toBe(2);
+    await fireEvent(button, 'blur');
+    expect(outlineOf(screen.getByRole('button', { name: 'Go' }))).toBeUndefined();
   });
 });

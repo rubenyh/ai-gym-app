@@ -4,6 +4,8 @@ import { ThemedText } from '@/components/themed-text';
 import { borderWidth, radii } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
 
+import { useFocusVisible } from './pressable-button';
+
 export function Chip({
   label,
   selected,
@@ -17,6 +19,7 @@ export function Chip({
 }) {
   const theme = useTheme();
   const web = Platform.OS === 'web';
+  const { focusVisible, onFocus, onBlur } = useFocusVisible();
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,8 +28,9 @@ export function Chip({
       // Web: a toggle button reports pressed rather than selected.
       {...(web ? { 'aria-pressed': selected } : {})}
       onPress={onPress}
-      style={(state) => {
-        const { focused } = state as { focused?: boolean };
+      onFocus={onFocus}
+      onBlur={onBlur}
+      style={() => {
         return [
           styles.chip,
           {
@@ -34,7 +38,7 @@ export function Chip({
             borderColor: selected ? theme.brandDeep : theme.border,
           },
           web && ({ cursor: 'pointer' } as ViewStyle),
-          web && focused && ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: theme.brand, outlineOffset: 2 } as ViewStyle),
+          web && focusVisible && ({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: theme.brand, outlineOffset: 2 } as ViewStyle),
         ];
       }}>
       <ThemedText type="smallBold" style={{ color: selected ? theme.onBrand : theme.text }}>

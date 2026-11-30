@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type NativeSyntheticEvent, type TargetedEvent, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -20,9 +20,27 @@ export type PressableButtonProps = {
   testID?: string;
 };
 
-type PressState = { pressed: boolean; hovered?: boolean; focused?: boolean };
+type PressState = { pressed: boolean; hovered?: boolean };
 
 const webOnly = (style: object): ViewStyle => (Platform.OS === 'web' ? (style as ViewStyle) : {});
+
+/** Web-only `:focus-visible` tracking (keyboard focus, not mouse click). Native never touches `matches`. */
+export function useFocusVisible() {
+  const [focusVisible, setFocusVisible] = useState(false);
+  const onFocus = useCallback((e: NativeSyntheticEvent<TargetedEvent>) => {
+    if (Platform.OS !== 'web') return;
+    const target = e.nativeEvent?.target as unknown as { matches?: (selector: string) => boolean } | undefined;
+    let visible = false;
+    try {
+      visible = !!target?.matches?.(':focus-visible');
+    } catch {
+      // Selector unsupported: no outline rather than a crash.
+    }
+    setFocusVisible(visible);
+  }, []);
+  const onBlur = useCallback(() => setFocusVisible(false), []);
+  return { focusVisible, onFocus, onBlur };
+}
 
 /** 3D button: a face that sinks into a 4 px ledge. Presses are ignored while busy or disabled. */
 export function PressableButton({
@@ -38,6 +56,7 @@ export function PressableButton({
 }: PressableButtonProps) {
   const theme = useTheme();
   const { animatedStyle, onPressIn, onPressOut } = usePressSink();
+  const { focusVisible, onFocus, onBlur } = useFocusVisible();
   const inactive = busy || disabled;
   const minHeight = size === 'lg' ? 56 : 48;
   const ghost = variant === 'ghost';
@@ -62,14 +81,16 @@ export function PressableButton({
       onPress={handlePress}
       onPressIn={ghost ? undefined : onPressIn}
       onPressOut={ghost ? undefined : onPressOut}
+      onFocus={onFocus}
+      onBlur={onBlur}
       android_ripple={{ color: theme.backgroundSelected, foreground: true }}
       style={(state) => {
-        const { hovered, focused } = state as PressState;
+        const { hovered } = state as PressState;
         return [
           styles.root,
           { minHeight, borderRadius: radii.md, opacity: inactive ? 0.5 : 1 },
           webOnly({ cursor: inactive ? 'default' : 'pointer' }),
-          focused && webOnly({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: theme.brand, outlineOffset: 2 }),
+          focusVisible && webOnly({ outlineStyle: 'solid', outlineWidth: 2, outlineColor: theme.brand, outlineOffset: 2 }),
           hovered && !inactive && webOnly({ filter: 'brightness(1.08)' }),
         ];
       }}>
