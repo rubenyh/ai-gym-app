@@ -19,6 +19,11 @@ export function resolveLocale(tags: readonly string[]): Locale {
   return 'en';
 }
 
+/** True when `key` is a known message key (for ids that come from data, such as badge ids). */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.prototype.hasOwnProperty.call(en, key);
+}
+
 export function createTranslator(locale: Locale): Translate {
   const rules = new Intl.PluralRules(locale);
   return (key, params) => {

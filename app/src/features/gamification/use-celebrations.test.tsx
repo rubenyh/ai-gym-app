@@ -20,7 +20,7 @@ function fakeAccount() {
     }),
   };
   const repos = {
-    sessions: { history: () => state.sessions },
+    sessions: { history: jest.fn(() => state.sessions) },
     rewardCache: { get: () => state.summary },
     celebrations: { seenKeys: () => [...state.seen], markSeen: state.markSeen },
     subscribe: (l: () => void) => {
@@ -72,7 +72,7 @@ describe('useCelebrationQueue', () => {
   it('first summary on a fresh device or after re-sign-in only records a baseline', async () => {
     const a = fakeAccount();
     mockRepos = a.repos;
-    a.state.summary = summary({ level: 6, badges: [badge('first_workout')] });
+    a.state.summary = summary({ level: 6, badges: [badge('first_workout')], awardedSessionIds: [sessionFixture.id] });
     a.state.sessions = [todaySession(0)];
     const { result } = await renderHook(() => useCelebrationQueue());
     expect(result.current.current).toBeNull();
@@ -91,9 +91,15 @@ describe('useCelebrationQueue', () => {
     await act(async () => a.notify());
     expect(result.current.current).toBeNull();
 
-    // Sync acknowledges the session and the server summary confirms a level and a badge.
+    // Sync acknowledges the session first; the reward summary refresh has not run yet: the week waits, so it
+    // never celebrates before the level and badge earned by the same workout.
     a.state.sessions = [todaySession(0)];
-    a.state.summary = summary({ level: 2, badges: [badge('first_workout')] });
+    await act(async () => a.notify());
+    expect(result.current.current).toBeNull();
+    expect(a.state.markSeen).toHaveBeenCalledTimes(1); // only the baseline
+
+    // The server summary then confirms a level and a badge, and covers the session.
+    a.state.summary = summary({ level: 2, badges: [badge('first_workout')], awardedSessionIds: [sessionFixture.id] });
     await act(async () => a.notify());
     expect(result.current.current).toMatchObject({ kind: 'level', level: 2 });
     expect(a.state.seen.has('level:2')).toBe(true); // another screen can no longer show it
@@ -150,5 +156,16 @@ describe('useCelebrationQueue', () => {
     expect(view.result.current.current).toBeNull();
     expect(b.state.seen.has('level:9')).toBe(true);
     expect(b.state.seen.has('level:2')).toBe(false);
+  });
+
+  it('uses the sessions a screen already loaded instead of reading history again', async () => {
+    const a = fakeAccount();
+    mockRepos = a.repos;
+    a.state.seen = new Set(['baseline:v1', 'level:1']);
+    a.state.summary = summary({ awardedSessionIds: [sessionFixture.id] });
+    const sessions = [todaySession(0)];
+    const { result } = await renderHook(() => useCelebrationQueue({ sessions }));
+    expect(result.current.current).toMatchObject({ kind: 'week', weekStart: weekStart(today) });
+    expect(a.repos.sessions.history).not.toHaveBeenCalled();
   });
 });

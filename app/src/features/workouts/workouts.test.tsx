@@ -14,6 +14,7 @@ import { REPS_REQUIRED } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
 import { SetRow } from './set-row';
+import { SummaryScreen } from './summary-screen';
 import { WorkoutsHome } from './workouts-home';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
@@ -79,7 +80,7 @@ const mockRepos = {
     delete: jest.fn(),
   },
   programs: { active: jest.fn(() => null), list: jest.fn(() => []) },
-  routines: { list: jest.fn(() => []) },
+  routines: { list: jest.fn(() => []), createFromSession: jest.fn() },
   catalog: { search: jest.fn(() => []), muscles: jest.fn(() => []), equipment: jest.fn(() => []) },
 };
 
@@ -91,7 +92,11 @@ jest.mock('@/features/account/account-provider', () => ({
   useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit } } } }),
 }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
-jest.mock('@/features/progress/summary-rewards', () => ({ SummaryRewards: () => null }));
+jest.mock('@/features/progress/summary-rewards', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return { SummaryRewards: () => <View testID="summary-rewards" /> };
+});
 let mockLocale = 'en-US';
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
@@ -339,6 +344,51 @@ describe('ActiveSessionBar', () => {
     await render(<ActiveSessionBar />);
     await fireEvent.press(screen.getByLabelText('Resume active workout Push day'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/training/session/[id]', params: { id: SESSION_ID } });
+  });
+});
+
+function finishedSession(name = 'Push day'): SessionDoc {
+  const doc = makeSession({ reps: 8, loadGrams: 60_000, completed: true, completedAt: new Date(T0 + 30 * 60_000).toISOString() });
+  return { ...doc, name, status: 'completed', completedAt: new Date(T0 + 45 * 60_000).toISOString(), localDate: '2026-11-25' };
+}
+
+describe('SummaryScreen', () => {
+  it('reads header, stat tiles, rewards, then Done before the secondary actions', async () => {
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByRole('header', { name: 'Push day' })).toBeTruthy();
+    expect(screen.getByText('Duration')).toBeTruthy();
+    expect(screen.getByText('45:00')).toBeTruthy();
+    expect(screen.getByText('Volume')).toBeTruthy();
+    expect(screen.getByText('Sets')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByTestId('summary-rewards')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Done',
+      'Save as routine',
+      'Edit workout',
+      'Publish to community',
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(router.navigate).toHaveBeenCalledWith('/workouts');
+  });
+
+  it('wraps a long Spanish title and labels every action in Spanish', async () => {
+    mockLocale = 'es-MX';
+    const name = 'Entrenamiento de pierna completo con sentadilla frontal y peso muerto rumano';
+    mockState.session = finishedSession(name);
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByRole('header', { name }).props.numberOfLines).toBeUndefined();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Listo',
+      'Guardar como rutina',
+      'Editar entrenamiento',
+      'Publicar en la comunidad',
+    ]);
+    expect(screen.getByText('Duración')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar como rutina' }));
+    expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
+    expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();
   });
 });
 

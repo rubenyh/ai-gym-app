@@ -13,6 +13,7 @@ import { useLocalQuery } from '@/db/repositories-context';
 import { useT } from '@/i18n';
 import { useEntering } from '@/design/motion';
 import { useAccount } from '@/features/account/account-provider';
+import { CelebrationOverlay } from '@/features/gamification/celebration-overlay';
 import { openLogger, useStartSession } from '@/features/workouts/start-session';
 
 import { weeklyConsistency } from './calc/consistency';
@@ -150,6 +151,8 @@ export function HomeScreen() {
           </Animated.View>
         </ScrollView>
       </SafeAreaView>
+      {/* Confirmed celebrations missed on the summary (offline finish) play here; reuses Home's history read. */}
+      <CelebrationOverlay sessions={sessions} />
     </ThemedView>
   );
 }

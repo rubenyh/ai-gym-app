@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import type { RewardSummary, SessionDoc } from '@/domain/contracts';
 import { sessionFixture } from '@/domain/fixtures';
@@ -25,6 +26,7 @@ const mockRepos = {
   routines: { get: () => mockRoutine },
   bodyWeight: { list: () => [], save: mockSaveWeight, delete: jest.fn() },
   rewardCache: { get: () => mockSummary },
+  celebrations: { seenKeys: () => [] as string[], markSeen: jest.fn() },
   subscribe: (l: () => void) => {
     mockListeners.push(l);
     return () => (mockListeners = mockListeners.filter((x) => x !== l));
@@ -72,6 +74,11 @@ jest.mock('@/features/workouts/start-session', () => ({ useStartSession: () => m
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
 jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('react-native-reanimated'),
+  useReducedMotion: jest.fn(() => false),
+}));
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
   useIsFocused: () => mockFocused,
@@ -88,6 +95,7 @@ describe('progress screens', () => {
     mockRoutine = null;
     mockLocale = 'en-US';
     jest.clearAllMocks();
+    jest.mocked(useReducedMotion).mockReturnValue(false);
   });
 
   it('reads all history once, skips re-reads while hidden and catches up on focus', async () => {
@@ -188,6 +196,30 @@ describe('progress screens', () => {
     expect(screen.getByRole('button', { name: 'Empezar entrenamiento libre' })).toBeTruthy();
     expect(screen.getByText('Hola, Ana')).toBeTruthy();
     expect(screen.getByTestId('xp-pending').props.children.join('')).toContain('Pendiente de sincronizar');
+  });
+
+  it('SummaryRewards shows the final +100 XP with the pending label under reduced motion', async () => {
+    jest.mocked(useReducedMotion).mockReturnValue(true);
+    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    expect(screen.getByTestId('summary-xp').props.children.join('')).toBe('+100 XP · Pending sync');
+    expect(screen.getByLabelText(/^Pet, stage/)).toBeTruthy();
+    expect(screen.getByLabelText('Coach')).toBeTruthy();
+  });
+
+  it('SummaryRewards counts the XP up to its final value, labelled in Spanish', async () => {
+    jest.useFakeTimers();
+    try {
+      mockLocale = 'es-MX';
+      await render(<SummaryRewards sessionId={sessionFixture.id} />);
+      const label = 'Pendiente de sincronizar';
+      expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe(`+100 XP · ${label}`);
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(screen.getByTestId('summary-xp').props.children.join('')).toBe(`+100 XP · ${label}`);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('SummaryRewards clears the pending label once the server awarded the session', async () => {

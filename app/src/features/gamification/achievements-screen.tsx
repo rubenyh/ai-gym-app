@@ -36,9 +36,9 @@ export function AchievementsScreen() {
         {rules.badges.map((b) => {
           const at = unlocked.get(b.id);
           return (
-            <View key={b.id} accessible accessibilityLabel={`${badgeLabel(b.id)}: ${at ? 'unlocked' : 'locked'}. ${badgeDescription(b)}`}>
+            <View key={b.id} accessible accessibilityLabel={`${badgeLabel(b.id, t)}: ${at ? 'unlocked' : 'locked'}. ${badgeDescription(b)}`}>
               <ThemedText type={at ? 'smallBold' : 'small'}>
-                {at ? '🏅' : '🔒'} {badgeLabel(b.id)}
+                {at ? '🏅' : '🔒'} {badgeLabel(b.id, t)}
               </ThemedText>
               <Muted>{at ? `Unlocked ${at.slice(0, 10)}` : badgeDescription(b)}</Muted>
             </View>

@@ -2,7 +2,8 @@ import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useRepositories } from '@/db/repositories-context';
-import type { Repositories } from '@/domain/repositories';
+import type { SessionDoc } from '@/domain/contracts';
+import type { Repositories, SyncMeta } from '@/domain/repositories';
 import { useAccount } from '@/features/account/account-provider';
 import type { WeeklyGoal } from '@/features/progress/calc/consistency';
 import { localDateIn } from '@/features/progress/calc/dates';
@@ -11,14 +12,22 @@ import { ALL_HISTORY, readRewardSummary, useFocusedLocalQuery } from '@/features
 import { confirmedWeek, pendingCelebrations, type Celebration } from './celebrations';
 
 const readAllHistory = (r: Repositories) => r.sessions.history({ limit: ALL_HISTORY });
+const readNoHistory = () => null;
+const NO_SESSIONS: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] = [];
+const NO_IDS: readonly string[] = [];
 const readSeenKeys = (r: Repositories) => r.celebrations.seenKeys();
 
 /**
  * Next server-confirmed celebration for the focused screen (Home, workout summary). Reads re-run on focus
  * like the progress screens, so set saves in the logger cause no history reads here. An item is marked seen
  * the moment it is shown, so two screens never both show it; it stays `current` until `dismiss()`.
+ * A screen that already loaded full history (Home's `useProgressData().sessions`) passes it as `sessions` so
+ * focus does not trigger a second full-history read. Pass it always or never at a given call site.
  */
-export function useCelebrationQueue(): { current: Celebration | null; dismiss(): void } {
+export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] }): {
+  current: Celebration | null;
+  dismiss(): void;
+} {
   const repos = useRepositories();
   const focused = useIsFocused();
   const { state } = useAccount();
@@ -26,10 +35,12 @@ export function useCelebrationQueue(): { current: Celebration | null; dismiss():
   const goals: WeeklyGoal[] = useMemo(() => account?.goals ?? [], [account]);
   const today = localDateIn(new Date(), account?.settings.timezone ?? 'UTC');
 
-  const sessions = useFocusedLocalQuery(readAllHistory);
+  const ownHistory = useFocusedLocalQuery(opts?.sessions ? readNoHistory : readAllHistory);
+  const sessions = opts?.sessions ?? ownHistory ?? NO_SESSIONS;
   const summary = useFocusedLocalQuery(readRewardSummary);
   const seenKeys = useFocusedLocalQuery(readSeenKeys);
-  const week = useMemo(() => confirmedWeek(sessions, goals, today), [sessions, goals, today]);
+  const awarded = summary?.awardedSessionIds ?? NO_IDS;
+  const week = useMemo(() => confirmedWeek(sessions, goals, today, awarded), [sessions, goals, today, awarded]);
   const hasWork = useMemo(() => {
     const r = pendingCelebrations({ summary, seen: new Set(seenKeys), week });
     return r.pending.length > 0 || r.markBaseline.length > 0;

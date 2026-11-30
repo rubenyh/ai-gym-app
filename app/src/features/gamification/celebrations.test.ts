@@ -115,13 +115,27 @@ describe('confirmedWeek', () => {
   it('week_only_from_synced_sessions', () => {
     const days = ['2026-11-23', '2026-11-24', '2026-11-25'];
     const oneUnsynced = days.map((d, i) => session(i, d, i === 2 ? 1 : 0));
-    expect(confirmedWeek(oneUnsynced, goals, today)).toEqual({ weekStart: '2026-11-23', achieved: false });
+    const awarded = oneUnsynced.map((s) => s.id);
+    expect(confirmedWeek(oneUnsynced, goals, today, awarded)).toEqual({ weekStart: '2026-11-23', achieved: false });
     const allSynced = days.map((d, i) => session(i, d, 0));
-    expect(confirmedWeek(allSynced, goals, today)).toEqual({ weekStart: '2026-11-23', achieved: true });
+    expect(confirmedWeek(allSynced, goals, today, awarded)).toEqual({ weekStart: '2026-11-23', achieved: true });
+  });
+
+  it('week waits until the server summary covers every counted session (level/badge celebrate first)', () => {
+    const days = ['2026-11-23', '2026-11-24', '2026-11-25'];
+    const synced = days.map((d, i) => session(i, d, 0));
+    // Push acknowledged all three, but the reward summary refresh has not listed the latest one yet.
+    const stale = synced.slice(0, 2).map((s) => s.id);
+    expect(confirmedWeek(synced, goals, today, stale)).toEqual({ weekStart: '2026-11-23', achieved: false });
+    expect(confirmedWeek(synced, goals, today, [])).toEqual({ weekStart: '2026-11-23', achieved: false });
+    // An awarded session from an earlier week does not stand in for this week's.
+    const older = session(7, '2026-11-16', 0);
+    expect(confirmedWeek([...synced, older], goals, today, [...stale, older.id])).toEqual({ weekStart: '2026-11-23', achieved: false });
+    expect(confirmedWeek([...synced, older], goals, today, synced.map((s) => s.id))).toEqual({ weekStart: '2026-11-23', achieved: true });
   });
 
   it('null without a goal in force this week', () => {
-    expect(confirmedWeek([session(1, '2026-11-23', 0)], [], today)).toBeNull();
-    expect(confirmedWeek([session(1, '2026-11-23', 0)], [{ effectiveWeek: '2026-11-30', targetDays: 1, timezone: 'UTC' }], today)).toBeNull();
+    expect(confirmedWeek([session(1, '2026-11-23', 0)], [], today, [])).toBeNull();
+    expect(confirmedWeek([session(1, '2026-11-23', 0)], [{ effectiveWeek: '2026-11-30', targetDays: 1, timezone: 'UTC' }], today, [])).toBeNull();
   });
 });
