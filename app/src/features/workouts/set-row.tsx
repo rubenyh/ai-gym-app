@@ -179,8 +179,7 @@ export function SetRow({
             placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : '—'}
             placeholderTextColor={theme.textSecondary}
             maxFontSizeMultiplier={FONT_CAP}
-            maxFontSizeMultiplier={FONT_CAP}
-          style={[inputStyle, styles.col, styles.numberInput]}
+            style={[inputStyle, styles.col, styles.numberInput]}
           />
         ) : (
           <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.bodyweight')} style={[styles.col, styles.center]}>
