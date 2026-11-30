@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import type { SessionDoc } from '@/domain/contracts';
 import type { Repositories, RestTimer } from '@/domain/repositories';
 import { GRAMS_PER_LB } from '@/domain/units';
+import { haptic } from '@/design/haptics';
 
 import { deletePost, findPostsForSession } from '@/features/community/api';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import { ActiveSessionBar } from './active-session-bar';
 import { REPS_REQUIRED } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
+import { SetRow } from './set-row';
 import { WorkoutsHome } from './workouts-home';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
@@ -90,12 +92,16 @@ jest.mock('@/features/account/account-provider', () => ({
 }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
 jest.mock('@/features/progress/summary-rewards', () => ({ SummaryRewards: () => null }));
+let mockLocale = 'en-US';
+jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
+jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLocale = 'en-US';
   Object.assign(mockState, { session: makeSession(), active: null, timer: null, unit: 'kg' });
 });
 
@@ -164,6 +170,100 @@ describe('SetRow commits', () => {
     await view.rerender(<LoggerScreen sessionId={SESSION_ID} />);
     expect(screen.getByLabelText('Set 1 reps').props.value).toBe('5');
     expect(screen.getByLabelText('Set 1 Weight (kg)').props.value).toBe('40');
+  });
+});
+
+describe('set completion', () => {
+  it('complete_set_calls_toggle_before_haptic', async () => {
+    mockState.session = makeSession({ reps: 8 });
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(mockRepos.sessions.setCompleted).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith('select');
+    expect(mockRepos.sessions.setCompleted.mock.invocationCallOrder[0]).toBeLessThan(
+      (haptic as jest.Mock).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('double_tap_complete_one_toggle', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    await render(
+      <SetRow
+        set={set}
+        index={0}
+        unit="kg"
+        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }}
+      />,
+    );
+    const check = screen.getByLabelText('Complete set 1');
+    await fireEvent.press(check);
+    await fireEvent.press(check);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledWith(true);
+  });
+
+  it('allows un-completing after the completion lands', async () => {
+    const done = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
+    const open = { ...done, completed: false };
+    const onToggle = jest.fn();
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const view = await render(<SetRow set={open} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    await view.rerender(<SetRow set={done} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent.press(screen.getByLabelText('Set 1 completed. Mark not completed'));
+    expect(onToggle.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('keeps weight before reps before the check in focus order', async () => {
+    mockState.session = makeSession({ reps: 8 });
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels.indexOf('Set 1 Weight (kg)')).toBeLessThan(labels.indexOf('Set 1 reps'));
+    expect(labels.indexOf('Set 1 reps')).toBeLessThan(labels.indexOf('Complete set 1'));
+  });
+
+  it('completes the set on Enter in the reps field on web only', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const native = await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onToggle).not.toHaveBeenCalled();
+    await native.unmount();
+
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onToggle).toHaveBeenCalledWith(true);
+    jest.restoreAllMocks();
+  });
+
+  it('removes a set from the Remove set action', async () => {
+    const onRemove = jest.fn();
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove }} />,
+    );
+    await fireEvent.press(screen.getByLabelText('Remove set 1'));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it('wraps long exercise names instead of truncating them', async () => {
+    mockState.session = makeSession();
+    mockState.session.exercises[0].exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    const title = screen.getByText('Dumbbell Incline Alternating Hammer Curl With Supination');
+    expect(title.props.numberOfLines).toBeUndefined();
+  });
+});
+
+describe('LoggerScreen Spanish', () => {
+  it('reads Terminar entrenamiento under es', async () => {
+    mockLocale = 'es-MX';
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    expect(screen.getByText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByLabelText('Completar serie 1')).toBeTruthy();
   });
 });
 

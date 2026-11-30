@@ -1,15 +1,19 @@
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { FormMessage } from '@/components/form';
-import { SmallButton } from '@/components/ui/layout';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import type { PerformedSet } from '@/domain/contracts';
 import { formatWeight, parseWeight, type WeightUnit } from '@/domain/units';
+import { haptic } from '@/design/haptics';
+import { useEntering, usePressSink } from '@/design/motion';
+import { radii } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
+import { createTranslator, useT, type Translate } from '@/i18n';
 
-import { parseReps, REPS_REQUIRED } from './common';
+import { parseReps } from './common';
 
 export type SetRowHandlers = {
   onCommitReps: (reps: number | null) => void;
@@ -18,14 +22,38 @@ export type SetRowHandlers = {
   onRemove: () => void;
 };
 
-export function loadLabel(mode: PerformedSet['loadMode'], unit: WeightUnit) {
-  return mode === 'assisted' ? `Assistance (${unit})` : `Weight (${unit})`;
+const english = createTranslator('en');
+
+export function loadLabel(mode: PerformedSet['loadMode'], unit: WeightUnit, t: Translate = english) {
+  return t(mode === 'assisted' ? 'logger.assistance' : 'logger.weight', { unit });
 }
 
-export function targetText(targetReps: number | null, targetLoadGrams: number | null, unit: WeightUnit) {
+export function targetText(targetReps: number | null, targetLoadGrams: number | null, unit: WeightUnit, t: Translate = english) {
   if (targetReps === null && targetLoadGrams === null) return null;
-  const parts = [targetReps !== null ? `${targetReps} reps` : null, targetLoadGrams !== null ? formatWeight(targetLoadGrams, unit) : null];
-  return `Target ${parts.filter(Boolean).join(' × ')}`;
+  const parts = [targetReps !== null ? t('logger.targetReps', { reps: targetReps }) : null, targetLoadGrams !== null ? formatWeight(targetLoadGrams, unit) : null];
+  return t('logger.target', { parts: parts.filter(Boolean).join(' × ') });
+}
+
+/** Column header for the dense set rows; shares the row's column widths. */
+export function SetHeader({ unit }: { unit: WeightUnit }) {
+  const t = useT();
+  return (
+    <View style={styles.row} accessible={false}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.index}>
+        #
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
+        {t('logger.previous')}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.col, styles.center]}>
+        {unit}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.col, styles.center]}>
+        {t('logger.reps')}
+      </ThemedText>
+      <View style={styles.spacer} />
+    </View>
+  );
 }
 
 /**
@@ -37,14 +65,25 @@ export function SetRow({
   set,
   index,
   unit,
+  previous = null,
   handlers,
 }: {
   set: PerformedSet;
   index: number;
   unit: WeightUnit;
+  /** Previous result for this set position, already formatted. */
+  previous?: string | null;
   handlers: SetRowHandlers;
 }) {
   const theme = useTheme();
+  const t = useT();
+  const pop = useEntering('pop');
+  const sink = usePressSink();
+  // Completion state requested by a press that has not landed in `set` yet; blocks a double tap.
+  const requested = useRef<boolean | null>(null);
+  useEffect(() => {
+    requested.current = null;
+  }, [set.completed]);
   const [repsText, setRepsText] = useState(set.reps === null ? '' : String(set.reps));
   const [loadText, setLoadText] = useState(formatWeight(set.loadGrams, unit, false));
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +102,7 @@ export function SetRow({
   function commitReps(): number | null | undefined {
     const reps = parseReps(repsText);
     if (Number.isNaN(reps)) {
-      setError('Reps must be a whole number from 0 to 1000.');
+      setError(t('logger.repsInvalid'));
       return undefined;
     }
     if (reps !== set.reps) handlers.onCommitReps(reps);
@@ -75,7 +114,7 @@ export function SetRow({
     if (!showLoad) return true;
     const grams = parseWeight(loadText, unit);
     if (grams !== null && (Number.isNaN(grams) || grams > 1_000_000)) {
-      setError(`Enter a valid ${unit} value.`);
+      setError(t('logger.loadInvalid', { unit }));
       return false;
     }
     if (grams !== set.loadGrams) handlers.onCommitLoad(grams);
@@ -84,90 +123,119 @@ export function SetRow({
   }
 
   function toggle() {
-    if (set.completed) return handlers.onToggle(false);
+    // A press while an earlier one has not landed yet is ignored (double tap = one toggle).
+    if (requested.current !== null && requested.current !== set.completed) return;
+    if (set.completed) {
+      requested.current = false;
+      return handlers.onToggle(false);
+    }
     const reps = commitReps();
     if (reps === undefined || !commitLoad()) return;
     if (reps === null || reps <= 0) {
-      setError(REPS_REQUIRED);
+      setError(t('logger.repsRequired'));
       return;
     }
+    requested.current = true;
     handlers.onToggle(true);
+    // Feedback only after the write returned; it is never awaited.
+    haptic('select');
   }
 
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background }];
-  const target = targetText(set.targetReps, set.targetLoadGrams, unit);
+  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }];
+  const target = targetText(set.targetReps, set.targetLoadGrams, unit, t);
+  const label = loadLabel(set.loadMode, unit, t);
+  const web = Platform.OS === 'web';
 
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <ThemedText type="smallBold" style={styles.index}>
+        <ThemedText type="number" style={styles.index}>
           {n}
         </ThemedText>
-        <View style={styles.field}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Reps
-          </ThemedText>
-          <TextInput
-            accessibilityLabel={`Set ${n} reps`}
-            keyboardType="number-pad"
-            value={repsText}
-            onChangeText={setRepsText}
-            onBlur={commitReps}
-            onSubmitEditing={commitReps}
-            placeholder={set.targetReps !== null ? String(set.targetReps) : '0'}
-            placeholderTextColor={theme.textSecondary}
-            style={inputStyle}
-          />
-        </View>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
+          {previous ?? '—'}
+        </ThemedText>
         {showLoad ? (
-          <View style={styles.field}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {loadLabel(set.loadMode, unit)}
-            </ThemedText>
-            <TextInput
-              accessibilityLabel={`Set ${n} ${loadLabel(set.loadMode, unit)}`}
-              keyboardType="decimal-pad"
-              value={loadText}
-              onChangeText={setLoadText}
-              onBlur={commitLoad}
-              onSubmitEditing={commitLoad}
-              placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : 'Optional'}
-              placeholderTextColor={theme.textSecondary}
-              style={inputStyle}
-            />
-          </View>
+          <TextInput
+            accessibilityLabel={t('logger.setLoad', { n, label })}
+            keyboardType="decimal-pad"
+            value={loadText}
+            onChangeText={setLoadText}
+            onBlur={commitLoad}
+            onSubmitEditing={commitLoad}
+            placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : '—'}
+            placeholderTextColor={theme.textSecondary}
+            style={[inputStyle, styles.col, styles.numberInput]}
+          />
         ) : (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.field}>
-            Bodyweight
+          <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.bodyweight')} style={[styles.col, styles.center]}>
+            {t('logger.bodyweightShort')}
           </ThemedText>
         )}
-      </View>
-      <View style={styles.row}>
-        {target ? (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
-            {target}
-          </ThemedText>
-        ) : (
-          <View style={styles.grow} />
-        )}
-        <SmallButton
-          label={set.completed ? 'Done ✓' : 'Complete'}
-          accessibilityLabel={set.completed ? `Set ${n} completed. Mark not completed` : `Complete set ${n}`}
-          selected={set.completed}
-          onPress={toggle}
+        <TextInput
+          accessibilityLabel={t('logger.setReps', { n })}
+          keyboardType="number-pad"
+          value={repsText}
+          onChangeText={setRepsText}
+          onBlur={commitReps}
+          // Web: Enter in the last field completes the set. Native keeps commit-only (the keyboard "done" key).
+          onSubmitEditing={web ? toggle : commitReps}
+          placeholder={set.targetReps !== null ? String(set.targetReps) : '0'}
+          placeholderTextColor={theme.textSecondary}
+          style={[inputStyle, styles.col, styles.numberInput]}
         />
-        <SmallButton label="Remove" accessibilityLabel={`Remove set ${n}`} onPress={handlers.onRemove} />
+        <Animated.View style={sink.animatedStyle}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={set.completed ? t('logger.completedSet', { n }) : t('logger.completeSet', { n })}
+            accessibilityState={{ selected: set.completed }}
+            {...(web ? { 'aria-pressed': set.completed } : {})}
+            onPress={toggle}
+            onPressIn={sink.onPressIn}
+            onPressOut={sink.onPressOut}
+            style={[
+              styles.check,
+              {
+                backgroundColor: set.completed ? theme.success : theme.backgroundElement,
+                borderColor: set.completed ? theme.successDeep : theme.border,
+              },
+            ]}>
+            {set.completed ? (
+              <Animated.View entering={pop}>
+                <ThemedText type="heading" style={{ color: theme.onBrand }}>
+                  ✓
+                </ThemedText>
+              </Animated.View>
+            ) : null}
+          </Pressable>
+        </Animated.View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={handlers.onRemove} style={styles.more}>
+          <ThemedText type="heading" themeColor="textSecondary">
+            …
+          </ThemedText>
+        </Pressable>
       </View>
+      {target ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {target}
+        </ThemedText>
+      ) : null}
       <FormMessage text={error} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: Spacing.one, paddingVertical: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  index: { minWidth: 24 },
-  field: { flex: 1, minWidth: 96, gap: Spacing.half },
-  grow: { flex: 1 },
-  input: { minHeight: 44, borderRadius: Spacing.two, paddingHorizontal: Spacing.two, fontSize: 16 },
+  wrap: { gap: Spacing.half, paddingVertical: Spacing.one },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  index: { width: 22 },
+  // Takes the leftover width and wraps (never truncates) so long copy cannot push the row sideways.
+  previous: { flex: 1, minWidth: 40 },
+  col: { width: 64 },
+  center: { textAlign: 'center' },
+  spacer: { width: 44 + 44 + Spacing.one },
+  numberInput: { textAlign: 'center' },
+  input: { minHeight: 44, borderRadius: radii.md, borderWidth: 1, paddingHorizontal: Spacing.one, fontFamily: 'Nunito_700Bold', fontSize: 16, fontVariant: ['tabular-nums'] },
+  check: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });
