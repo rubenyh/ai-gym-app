@@ -73,3 +73,20 @@ export const motion = {
     celebrate: { damping: 9, stiffness: 180, mass: 1 },
   } satisfies Record<string, WithSpringConfig>,
 } as const;
+
+/** Rounded type scale (Nunito). Custom families carry the weight, so never set `fontWeight` next to them. */
+export const typography = {
+  display: { fontFamily: 'Nunito_900Black', fontSize: 40, lineHeight: 46 },
+  title: { fontFamily: 'Nunito_800ExtraBold', fontSize: 28, lineHeight: 34 },
+  heading: { fontFamily: 'Nunito_800ExtraBold', fontSize: 20, lineHeight: 26 },
+  body: { fontFamily: 'Nunito_600SemiBold', fontSize: 16, lineHeight: 24 },
+  bodyStrong: { fontFamily: 'Nunito_700Bold', fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: 'Nunito_600SemiBold', fontSize: 14, lineHeight: 20 },
+  smallStrong: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
+  number: {
+    fontFamily: 'Nunito_700Bold',
+    fontSize: 16,
+    lineHeight: 24,
+    fontVariant: ['tabular-nums'] as 'tabular-nums'[],
+  },
+} as const;

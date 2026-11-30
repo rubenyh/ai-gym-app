@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@expo/ui": "~58.0.29",
     "@react-native-community/netinfo": "12.0.1",
     "@rive-app/react-canvas": "4.38.1",
