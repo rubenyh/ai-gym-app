@@ -1,23 +1,27 @@
-import { Link, useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PetCharacter } from '@/components/characters/characters';
-import { Button } from '@/components/form';
+import { CoachCharacter, PetCharacter } from '@/components/characters/characters';
+import { Card, ListRow, PressableButton, ProgressRing, XpBar } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useLocalQuery } from '@/db/repositories-context';
+import { useT } from '@/i18n';
+import { useEntering } from '@/design/motion';
 import { useAccount } from '@/features/account/account-provider';
 import { openLogger, useStartSession } from '@/features/workouts/start-session';
 
 import { weeklyConsistency } from './calc/consistency';
 import { isoWeekday, weekStart } from './calc/dates';
-import { Meter, Muted, PENDING_LABEL, Section } from './ui';
+import { Muted } from './ui';
 import { useProgressData } from './use-progress-data';
 
 export function HomeScreen() {
+  const t = useT();
   const { state } = useAccount();
   const name = state.kind === 'ready' ? state.account.profile.displayName : null;
   const { sessions, goals, progression: p, today } = useProgressData();
@@ -39,72 +43,111 @@ export function HomeScreen() {
   // Full-history calc: Home re-renders on every logger write (active/planned reads), so memoize it.
   const week = useMemo(() => weeklyConsistency(sessions, goals, today)[0], [sessions, goals, today]);
   const thisWeek = week && week.weekStart === weekStart(today) ? week : null;
+  const trainedToday = useMemo(() => sessions.some((s) => s.localDate === today), [sessions, today]);
+  const enter = [useEntering('card', 0), useEntering('card', 60), useEntering('card', 120), useEntering('card', 180)];
+  const pending = t('common.pending');
+  const routine = planned?.routine ?? null;
+  const tip = active ? 'home.coachTip.active' : routine ? 'home.coachTip.planned' : planned ? 'home.coachTip.rest' : 'home.coachTip.idle';
 
   return (
     <ThemedView style={styles.flex}>
       <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle" accessibilityRole="header">
-            {name ? `Hi, ${name}` : 'Home'}
+          <ThemedText type="subtitle" accessibilityRole="header" numberOfLines={2} ellipsizeMode="tail">
+            {name ? t('home.greeting', { name }) : t('tabs.home')}
           </ThemedText>
 
-          <Section title="Your pet">
-            <PetCharacter stage={p.petStage} forceStatic={!focused} />
+          <Animated.View entering={enter[0]} style={styles.hero}>
+            <PetCharacter stage={p.petStage} mood={trainedToday ? 'happy' : 'idle'} size={180} forceStatic={!focused} />
             <ThemedText type="smallBold" testID="level">
-              Level {p.level}
+              {t('home.level', { level: p.level })}
             </ThemedText>
-            <Meter value={p.xpIntoLevel} max={p.xpForNextLevel} label={`Level ${p.level}: ${p.xpIntoLevel} of ${p.xpForNextLevel} XP`} />
+            <View style={styles.fullWidth}>
+              <XpBar
+                value={p.xpIntoLevel}
+                max={p.xpForNextLevel}
+                label={t('home.xpLabel', { current: p.xpIntoLevel, next: p.xpForNextLevel })}
+              />
+            </View>
             <Muted>
-              {p.xpIntoLevel} / {p.xpForNextLevel} XP to level {p.level + 1} · {p.totalXp} XP total
+              {t('home.xpProgress', { current: p.xpIntoLevel, next: p.xpForNextLevel, nextLevel: p.level + 1, total: p.totalXp })}
             </Muted>
-            {p.pendingXp > 0 && <Muted testID="xp-pending">+{p.pendingXp} XP · {PENDING_LABEL}</Muted>}
-            {!p.confirmed && <Muted>Rewards not confirmed by the server yet · {PENDING_LABEL}</Muted>}
-            <Link href="/insights/achievements" accessibilityRole="button" style={styles.link}>
-              <ThemedText type="linkPrimary">Achievements</ThemedText>
-            </Link>
-          </Section>
-
-          <Section title="This week">
-            {thisWeek ? (
-              <>
-                <Meter value={thisWeek.days} max={thisWeek.targetDays} label={`${thisWeek.days} of ${thisWeek.targetDays} training days`} />
-                <Muted testID="week-goal">
-                  {thisWeek.days} / {thisWeek.targetDays} training days{thisWeek.achieved ? ' · goal reached' : ''}
-                </Muted>
-              </>
-            ) : (
-              <Muted>No weekly goal yet. Set one in settings.</Muted>
+            {p.pendingXp > 0 && (
+              <Muted testID="xp-pending">
+                +{p.pendingXp} XP · {pending}
+              </Muted>
             )}
-          </Section>
+            {!p.confirmed && (
+              <Muted>
+                {t('home.unconfirmed')} · {pending}
+              </Muted>
+            )}
+          </Animated.View>
 
-          <Section title="Workout">
-            {active ? (
-              <Button label={`Resume "${active.name}"`} onPress={() => openLogger(active.id)} />
-            ) : (
-              <>
-                {planned?.routine ? (
-                  <>
-                    <Muted>
-                      Today in {planned.program.name}: {planned.routine.name}
+          <Animated.View entering={enter[1]}>
+            <Card>
+              <ThemedText type="smallBold" accessibilityRole="header">
+                {t('home.thisWeek')}
+              </ThemedText>
+              {thisWeek ? (
+                <View style={styles.weekRow}>
+                  <ProgressRing
+                    value={thisWeek.days}
+                    max={thisWeek.targetDays}
+                    label={t('home.weekRing', { days: thisWeek.days, target: thisWeek.targetDays })}>
+                    <ThemedText type="smallBold">
+                      {thisWeek.days}/{thisWeek.targetDays}
+                    </ThemedText>
+                  </ProgressRing>
+                  <View style={styles.flex}>
+                    <Muted testID="week-goal">
+                      {t(thisWeek.achieved ? 'home.weekGoalReached' : 'home.weekGoal', { days: thisWeek.days, target: thisWeek.targetDays })}
                     </Muted>
-                    <Button label={`Start ${planned.routine.name}`} onPress={() => start(planned.routine!.id)} />
-                  </>
-                ) : (
-                  <Muted>{planned ? 'Rest day in your active program.' : 'No active program.'}</Muted>
-                )}
-                <Button label="Start empty workout" variant="secondary" onPress={() => start()} />
-              </>
-            )}
-          </Section>
+                  </View>
+                </View>
+              ) : (
+                <Muted>{t('home.noGoal')}</Muted>
+              )}
+            </Card>
+          </Animated.View>
 
-          <Link href="/settings" accessibilityRole="button" style={styles.link}>
-            <ThemedText type="linkPrimary">Profile & settings</ThemedText>
-          </Link>
-          {__DEV__ && (
-            <Link href="/dev/verify" accessibilityRole="button" style={styles.link}>
-              <ThemedText type="linkPrimary">Open M0 native verification (dev only)</ThemedText>
-            </Link>
-          )}
+          <Animated.View entering={enter[2]}>
+            <Card>
+              <ThemedText type="smallBold" accessibilityRole="header">
+                {t('home.today')}
+              </ThemedText>
+              {active ? (
+                <PressableButton size="lg" label={t('home.resume', { name: active.name })} onPress={() => openLogger(active.id)} testID="resume-session" />
+              ) : (
+                <>
+                  {routine && planned ? (
+                    <>
+                      <ThemedText type="default">{routine.name}</ThemedText>
+                      <Muted>{t('home.plannedIn', { program: planned.program.name })}</Muted>
+                      <PressableButton size="lg" label={t('home.startPlanned')} onPress={() => start(routine.id)} testID="start-planned" />
+                    </>
+                  ) : (
+                    <Muted>{t(planned ? 'home.restDay' : 'home.noProgram')}</Muted>
+                  )}
+                  <PressableButton variant="secondary" label={t('home.startEmpty')} onPress={() => start()} testID="start-empty" />
+                </>
+              )}
+              <View style={styles.coachRow}>
+                <CoachCharacter size={56} forceStatic={!focused} />
+                <View style={styles.flex}>
+                  <ThemedText type="small" themeColor="textSecondary" testID="coach-tip">
+                    {t(tip)}
+                  </ThemedText>
+                </View>
+              </View>
+            </Card>
+          </Animated.View>
+
+          <Animated.View entering={enter[3]}>
+            <ListRow title={t('home.achievements')} onPress={() => router.push('/insights/achievements')} />
+            <ListRow title={t('home.settings')} onPress={() => router.push('/settings')} />
+            {__DEV__ && <ListRow title={t('home.devVerify')} onPress={() => router.push('/dev/verify')} />}
+          </Animated.View>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -113,7 +156,10 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  fullWidth: { alignSelf: 'stretch' },
+  hero: { alignItems: 'center', gap: Spacing.two },
+  weekRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  coachRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   // Room for the floating ActiveSessionBar above the tab bar.
   content: { padding: Spacing.four, gap: Spacing.three, paddingBottom: Spacing.six * 2 },
-  link: { minHeight: 44, paddingVertical: Spacing.two },
 });

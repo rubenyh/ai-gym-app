@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { XpBar } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -8,6 +9,7 @@ import { formatWeight, type WeightUnit } from '@/domain/units';
 
 import type { ExerciseTrend } from './calc/trends';
 
+/** English text of the i18n key `common.pending`; screens outside Home still render English-only copy. */
 export const PENDING_LABEL = 'Pending sync';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -29,19 +31,9 @@ export function Muted({ children, testID }: { children: ReactNode; testID?: stri
   );
 }
 
-/** Static horizontal meter (no animation needed; reduced-motion safe). */
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max, now: Math.min(value, max) }}
-      style={styles.track}>
-      <View style={[styles.fill, { width: `${pct}%` }]} />
-    </View>
-  );
+/** Horizontal meter; delegates to the shared XpBar. */
+export function Meter(props: { value: number; max: number; label: string }) {
+  return <XpBar {...props} />;
 }
 
 /** Per-session bars of actual results (top load, or reps for bodyweight) plus a text table. */
@@ -75,8 +67,6 @@ export function TrendChart({ trend, unit }: { trend: ExerciseTrend; unit: Weight
 
 const styles = StyleSheet.create({
   section: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  track: { height: 12, borderRadius: 6, backgroundColor: '#8884', overflow: 'hidden' },
-  fill: { height: 12, borderRadius: 6, backgroundColor: '#3FA34D' },
   chart: { gap: Spacing.two },
   barRow: { gap: Spacing.half },
   bar: { height: 8, borderRadius: 4, backgroundColor: '#2F6FED' },

@@ -15,11 +15,14 @@ const mockStartEmpty = jest.fn();
 const mockSaveWeight = jest.fn();
 let mockListeners: (() => void)[] = [];
 let mockFocused = true;
+let mockProgram: unknown = null;
+let mockRoutine: unknown = null;
+let mockLocale = 'en-US';
 const mockHistory = jest.fn((_opts?: { limit?: number }) => mockSessions.map((s) => ({ ...s, serverRevision: null, pendingOps: 1, conflict: false })));
 const mockRepos = {
   sessions: { history: mockHistory, active: () => null, startEmpty: mockStartEmpty },
-  programs: { active: () => null },
-  routines: { get: () => null },
+  programs: { active: () => mockProgram },
+  routines: { get: () => mockRoutine },
   bodyWeight: { list: () => [], save: mockSaveWeight, delete: jest.fn() },
   rewardCache: { get: () => mockSummary },
   subscribe: (l: () => void) => {
@@ -66,8 +69,14 @@ const mockAccountValue = {
 jest.mock('@/features/account/account-provider', () => ({ useAccount: () => mockAccountValue }));
 const mockStart = jest.fn();
 jest.mock('@/features/workouts/start-session', () => ({ useStartSession: () => mockStart, openLogger: jest.fn() }));
-jest.mock('@/components/characters/characters', () => ({ PetCharacter: () => null, petStageName: () => 'Egg' }));
-jest.mock('expo-router', () => ({ Link: ({ children }: { children: React.ReactNode }) => children, useIsFocused: () => mockFocused }));
+jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
+jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
+jest.mock('expo-router', () => ({
+  Link: ({ children }: { children: React.ReactNode }) => children,
+  useIsFocused: () => mockFocused,
+  router: { push: jest.fn() },
+}));
 
 describe('progress screens', () => {
   beforeEach(() => {
@@ -75,6 +84,9 @@ describe('progress screens', () => {
     mockSessions = [sessionFixture];
     mockListeners = [];
     mockFocused = true;
+    mockProgram = null;
+    mockRoutine = null;
+    mockLocale = 'en-US';
     jest.clearAllMocks();
   });
 
@@ -149,6 +161,33 @@ describe('progress screens', () => {
     expect(screen.getByTestId('xp-pending').props.children.join('')).toContain('Pending sync');
     await fireEvent.press(screen.getByText('Start empty workout'));
     expect(mockStart).toHaveBeenCalledWith();
+  });
+
+  it('Home exposes the level, the coach and a start button in English', async () => {
+    await render(<HomeScreen />);
+    expect(screen.getByTestId('level').props.children).toMatch(/Level \d+/);
+    expect(screen.getByLabelText('Coach')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start empty workout' })).toBeTruthy();
+    expect(screen.getByTestId('week-goal')).toBeTruthy();
+  });
+
+  it('Home renders a long planned routine name in full and offers to start it', async () => {
+    const longName = 'Upper body hypertrophy block with extra lateral raises and cable work';
+    mockProgram = { name: 'Plan', days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, routineId: 'r1' })) };
+    mockRoutine = { id: 'r1', name: longName, archived: false };
+    await render(<HomeScreen />);
+    expect(screen.getAllByText(longName).length).toBeGreaterThan(0);
+    for (const node of screen.getAllByText(longName)) expect(node.props.numberOfLines).toBeUndefined();
+    await fireEvent.press(screen.getByTestId('start-planned'));
+    expect(mockStart).toHaveBeenCalledWith('r1');
+  });
+
+  it('Home speaks Spanish for es-MX devices', async () => {
+    mockLocale = 'es-MX';
+    await render(<HomeScreen />);
+    expect(screen.getByRole('button', { name: 'Empezar entrenamiento libre' })).toBeTruthy();
+    expect(screen.getByText('Hola, Ana')).toBeTruthy();
+    expect(screen.getByTestId('xp-pending').props.children.join('')).toContain('Pendiente de sincronizar');
   });
 
   it('SummaryRewards clears the pending label once the server awarded the session', async () => {
