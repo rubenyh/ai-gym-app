@@ -1,6 +1,8 @@
 import type { AndroidSymbol } from 'expo-symbols';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import type { MessageKey } from '@/i18n';
+
 /**
  * Single source of truth for the main tab shell (docs/product/SCREENS_AND_FLOWS.md#navigation).
  * Reorder, rename, or replace tabs here only; feature modules must not depend on tab order.
@@ -8,14 +10,16 @@ import type { SFSymbol } from 'sf-symbols-typescript';
  */
 export type TabDefinition = {
   name: string;
+  /** English text; the UI renders `labelKey` through useT(). */
   label: string;
+  labelKey: MessageKey;
   icon: { ios: SFSymbol; android: AndroidSymbol };
 };
 
 export const TABS: readonly TabDefinition[] = [
-  { name: 'index', label: 'Home', icon: { ios: 'house', android: 'home' } },
-  { name: 'workouts', label: 'Workouts', icon: { ios: 'dumbbell', android: 'fitness_center' } },
-  { name: 'coach', label: 'Coach', icon: { ios: 'sparkles', android: 'psychology' } },
-  { name: 'community', label: 'Community', icon: { ios: 'person.2', android: 'groups' } },
-  { name: 'progress', label: 'Progress', icon: { ios: 'chart.bar', android: 'bar_chart' } },
+  { name: 'index', label: 'Home', labelKey: 'tabs.home', icon: { ios: 'house', android: 'home' } },
+  { name: 'workouts', label: 'Workouts', labelKey: 'tabs.workouts', icon: { ios: 'dumbbell', android: 'fitness_center' } },
+  { name: 'coach', label: 'Coach', labelKey: 'tabs.coach', icon: { ios: 'sparkles', android: 'psychology' } },
+  { name: 'community', label: 'Community', labelKey: 'tabs.community', icon: { ios: 'person.2', android: 'groups' } },
+  { name: 'progress', label: 'Progress', labelKey: 'tabs.progress', icon: { ios: 'chart.bar', android: 'bar_chart' } },
 ];
