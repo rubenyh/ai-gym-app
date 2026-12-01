@@ -69,10 +69,11 @@ export default function AppTabs() {
         role="tablist"
         aria-label="Main"
         aria-orientation={rail ? 'vertical' : 'horizontal'}
-        style={[
+        // Slot children must get one flat style object, never an array.
+        style={StyleSheet.flatten([
           rail ? styles.rail : styles.bar,
           { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        ]}>
+        ])}>
         {rail ? (
           <ThemedText type="heading" style={styles.wordmark}>
             AI Gym

@@ -90,7 +90,7 @@ export function CoachArt({ mood, size }: { mood: CoachMood; size: number }) {
       </Defs>
       <Ellipse cx={50} cy={96} rx={jump ? 14 : 20} ry={2.5} fill={ART.ink} opacity={0.12} />
       {jump && <Path d={`${sparklePath(13, 22, 6)}${sparklePath(87, 16, 5)}`} fill={ART.warm} />}
-      <G translateY={jump ? -6 : 0}>
+      <G transform={`translate(0 ${jump ? -6 : 0})`}>
         {/* Trousers and sneakers */}
         <Rect x={39} y={63} width={10} height={27} rx={4} fill={ART.ink} />
         <Rect x={51} y={63} width={10} height={27} rx={4} fill={ART.ink} />

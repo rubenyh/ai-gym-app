@@ -39,7 +39,7 @@ export function PetArt({ stage, size }: { stage: number; size: number }) {
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Ellipse cx={50} cy={96} rx={24 * build.scale} ry={2.5} fill={ART.ink} opacity={0.12} />
       {build.belt && <Path d={`${sparklePath(12, 20, 6)}${sparklePath(88, 26, 5)}`} fill={ART.warm} />}
-      <G scale={build.scale} origin="50, 94">
+      <G transform={`translate(50 94) scale(${build.scale}) translate(-50 -94)`}>
         {/* Handle, then the bell body with a flat base */}
         <Path d="M31 46C31 12 69 12 69 46" stroke={ART.blueDeep} strokeWidth={9} strokeLinecap="round" fill="none" />
         {build.arms && <Arms flex={build.flex} side={1} />}
