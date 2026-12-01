@@ -48,7 +48,8 @@ function TabButton({ label, isFocused, vertical, ref: _ref, ...props }: TabTrigg
           vertical && styles.pillVertical,
           { backgroundColor: isFocused ? theme.brand : 'transparent' },
         ]}>
-        <ThemedText type="smallBold" numberOfLines={1} style={{ color: isFocused ? theme.onBrand : theme.textSecondary }}>
+        {/* No line clamp: at 200 % zoom a truncated label ("I…") loses its meaning; it wraps instead. */}
+        <ThemedText type="smallBold" style={{ color: isFocused ? theme.onBrand : theme.textSecondary }}>
           {label}
         </ThemedText>
       </View>
@@ -111,22 +112,27 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   centered: { alignItems: 'center' },
   capped: { width: '100%', maxWidth: MaxContentWidth },
+  // Wraps onto a second line only when the tabs do not fit (200 % zoom), so targets stay 44 px and labels whole.
   bar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: Spacing.one,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
     borderTopWidth: borderWidth,
   },
+  // TabList's default style is a space-between row; the rail must override both.
   rail: {
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
     width: RAIL_WIDTH,
     gap: Spacing.one,
     padding: Spacing.three,
     borderRightWidth: borderWidth,
   },
   wordmark: { marginBottom: Spacing.three, paddingHorizontal: Spacing.two },
-  tab: { flexShrink: 1, minWidth: 44, borderRadius: radii.md },
+  tab: { flexShrink: 1, minWidth: 44, maxWidth: '100%', borderRadius: radii.md },
   tabVertical: { flexShrink: 0, alignSelf: 'stretch' },
   pill: { minHeight: 44, paddingHorizontal: Spacing.two, borderRadius: radii.md, justifyContent: 'center', alignItems: 'center' },
   pillVertical: { alignItems: 'flex-start', paddingHorizontal: Spacing.three },

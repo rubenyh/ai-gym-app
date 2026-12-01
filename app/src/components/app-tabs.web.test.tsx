@@ -9,10 +9,13 @@ import AppTabs from './app-tabs.web';
 jest.mock('expo-router/ui', () => ({
   Tabs: ({ children }: { children: ReactNode }) => <>{children}</>,
   TabSlot: () => null,
-  TabList: ({ children }: { children: ReactElement<{ style?: unknown }> }) => {
+  TabList: ({ children }: { children: ReactElement<{ style?: object }> }) => {
     // Mirror expo-router's Slot: an array style on an asChild child throws there.
     if (Array.isArray(children.props.style)) throw new Error('You are passing an array of styles to a child of <Slot>');
-    return <>{children}</>;
+    // Mirror TabList's default style, which the Slot merges under the child's own style.
+    return jest.requireActual<typeof import('react')>('react').cloneElement(children, {
+      style: { flexDirection: 'row', justifyContent: 'space-between', ...children.props.style },
+    });
   },
   TabTrigger: ({ name, children }: { name: string; children: ReactElement<{ isFocused: boolean }> }) =>
     jest.requireActual<typeof import('react')>('react').cloneElement(children, { isFocused: name === 'index' }),
@@ -46,6 +49,27 @@ describe('AppTabs (web)', () => {
     setWidth(width);
     await render(<AppTabs />);
     expect(Array.isArray(screen.getByRole('tablist').props.style)).toBe(false);
+  });
+
+  it('stacks the rail tabs in a column at desktop width (TabList defaults to a row)', async () => {
+    setWidth(1280);
+    await render(<AppTabs />);
+    const style = screen.getByRole('tablist').props.style;
+    expect(style.flexDirection).toBe('column');
+    expect(style.justifyContent).toBe('flex-start');
+  });
+
+  it('keeps the bottom bar a row at phone width', async () => {
+    setWidth(390);
+    await render(<AppTabs />);
+    expect(screen.getByRole('tablist').props.style.flexDirection).toBe('row');
+  });
+
+  it('wraps the bottom bar instead of truncating labels at 200 % zoom (195 px)', async () => {
+    setWidth(195);
+    await render(<AppTabs />);
+    expect(screen.getByRole('tablist').props.style.flexWrap).toBe('wrap');
+    for (const tab of TABS) expect(screen.getByText(tab.label).props.numberOfLines).toBeUndefined();
   });
 
   it('marks only the focused tab as the current page', async () => {
