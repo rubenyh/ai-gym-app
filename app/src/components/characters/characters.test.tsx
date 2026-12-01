@@ -6,7 +6,7 @@ import { createTranslator } from '@/i18n';
 
 import { RIVE_FILES } from './assets';
 import { CoachCharacter, PetCharacter, petStageName } from './characters';
-import { coachPose } from './coach-art';
+import { CoachArt, coachPose } from './coach-art';
 import { clampPetStage, riveValues } from './contract';
 import { petBuild } from './pet-art';
 
@@ -122,6 +122,24 @@ describe('CoachCharacter', () => {
     expect(screen.getByTestId('coach-rive')).toBeTruthy();
     expect(mockSetValue).toHaveBeenCalledWith('mood', 3);
     expect(mockSetValue).toHaveBeenCalledWith('talking', true);
+  });
+});
+
+describe('CoachArt SVG ids', () => {
+  // A duplicated id makes url(#…) resolve to the first match in the page (e.g. a hidden screen's copy).
+  it('gives each instance its own clipPath id and references it', async () => {
+    const { container } = await render(
+      <>
+        <CoachArt mood="idle" size={80} />
+        <CoachArt mood="celebrating" size={80} />
+      </>,
+    );
+    const ids = container.queryAll((n) => n.type === 'RNSVGClipPath').map((n) => n.props.name as string);
+    const refs = container.queryAll((n) => n.type === 'RNSVGPath' && n.props.clipPath !== undefined).map((n) => n.props.clipPath);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(refs).toEqual(ids);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z][\w-]*$/);
   });
 });
 

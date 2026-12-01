@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { ART, sparklePath } from './art-kit';
@@ -81,10 +82,13 @@ function Face({ mood }: { mood: CoachMood }) {
 export function CoachArt({ mood, size }: { mood: CoachMood; size: number }) {
   const pose = coachPose(mood);
   const jump = pose === 'jump';
+  // One id per instance: with a shared id, url(#…) resolves to the first coach in the page, which may sit in a
+  // hidden screen, and the stripe then renders unclipped. useId's ":" are not valid in a url(#…) reference.
+  const torsoClip = `coach-torso-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
       <Defs>
-        <ClipPath id="coach-torso">
+        <ClipPath id={torsoClip}>
           <Rect x={34} y={40} width={32} height={28} rx={9} />
         </ClipPath>
       </Defs>
@@ -98,7 +102,7 @@ export function CoachArt({ mood, size }: { mood: CoachMood; size: number }) {
         <Rect x={50} y={88} width={15} height={7} rx={3.5} fill={ART.white} stroke={ART.blue} strokeWidth={1.5} />
         {/* Shirt with the white diagonal stripe */}
         <Rect x={34} y={40} width={32} height={28} rx={9} fill={ART.blue} />
-        <Path d="M30 44L42 36L74 64L62 72Z" fill={ART.white} clipPath="url(#coach-torso)" />
+        <Path d="M30 44L42 36L74 64L62 72Z" fill={ART.white} clipPath={`url(#${torsoClip})`} />
         <Arm pose={pose} side={1} />
         <Arm pose={pose} side={-1} />
         {/* Head, hair and beard */}
