@@ -36,3 +36,54 @@ describe('createTranslator', () => {
     expect(es('common.sets', { count: 3 })).toBe('3 series');
   });
 });
+
+describe('translator cache and plural fallback', () => {
+  it('returns the same translator function for a locale', () => {
+    expect(createTranslator('en')).toBe(createTranslator('en'));
+    expect(createTranslator('es')).toBe(createTranslator('es'));
+    expect(createTranslator('en')).not.toBe(createTranslator('es'));
+  });
+
+  it('builds Intl.PluralRules lazily, once per locale', () => {
+    const Original = Intl.PluralRules;
+    let constructed = 0;
+    class CountingPluralRules extends Original {
+      constructor(...args: ConstructorParameters<typeof Original>) {
+        super(...args);
+        constructed += 1;
+      }
+    }
+    (Intl as { PluralRules: unknown }).PluralRules = CountingPluralRules;
+    try {
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { createTranslator: fresh } = require('./index') as typeof import('./index');
+        fresh('en')('tabs.home');
+        expect(constructed).toBe(0);
+        expect(fresh('en')('common.sets', { count: 2 })).toBe('2 sets');
+        expect(fresh('en')('common.sets', { count: 1 })).toBe('1 set');
+        expect(constructed).toBe(1);
+      });
+    } finally {
+      (Intl as { PluralRules: unknown }).PluralRules = Original;
+    }
+  });
+
+  it('falls back to one/other when Intl.PluralRules is missing', () => {
+    const original = Intl.PluralRules;
+    // Simulate a JS engine without Intl.PluralRules.
+    (Intl as { PluralRules?: unknown }).PluralRules = undefined;
+    try {
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { createTranslator: fresh } = require('./index') as typeof import('./index');
+        expect(fresh('en')('common.sets', { count: 1 })).toBe('1 set');
+        expect(fresh('en')('common.sets', { count: 0 })).toBe('0 sets');
+        expect(fresh('es')('common.sets', { count: 1 })).toBe('1 serie');
+        expect(fresh('es')('common.sets', { count: 4 })).toBe('4 series');
+      });
+    } finally {
+      (Intl as { PluralRules?: unknown }).PluralRules = original;
+    }
+  });
+});

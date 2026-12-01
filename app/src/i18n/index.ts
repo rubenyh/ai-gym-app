@@ -24,21 +24,42 @@ export function isMessageKey(key: string): key is MessageKey {
   return Object.prototype.hasOwnProperty.call(en, key);
 }
 
+type PluralForm = 'one' | 'other';
+
+/** `Intl.PluralRules` may be missing on some engines; one/other by count is right for en and es. */
+function createPluralSelector(locale: Locale): (count: number) => PluralForm {
+  let rules: Intl.PluralRules | null = null;
+  return (count) => {
+    if (typeof Intl === 'undefined' || typeof Intl.PluralRules !== 'function') {
+      return count === 1 ? 'one' : 'other';
+    }
+    rules ??= new Intl.PluralRules(locale);
+    return rules.select(count) === 'one' ? 'one' : 'other';
+  };
+}
+
+const translators = new Map<Locale, Translate>();
+
+/** One translator per locale for the module's lifetime, so `useT()` is stable across renders. */
 export function createTranslator(locale: Locale): Translate {
-  const rules = new Intl.PluralRules(locale);
-  return (key, params) => {
+  const cached = translators.get(locale);
+  if (cached) return cached;
+  const selectPlural = createPluralSelector(locale);
+  const translate: Translate = (key, params) => {
     const entry = dictionaries[locale][key];
     let text: string;
     if (typeof entry === 'string') {
       text = entry;
     } else {
-      const form = typeof params?.count === 'number' ? rules.select(params.count) : 'other';
+      const form = typeof params?.count === 'number' ? selectPlural(params.count) : 'other';
       text = form === 'one' ? entry.one : entry.other;
     }
     return text.replace(/\{(\w+)\}/g, (match, name: string) =>
       params && name in params ? String(params[name]) : match,
     );
   };
+  translators.set(locale, translate);
+  return translate;
 }
 
 export function useLocale(): Locale {
