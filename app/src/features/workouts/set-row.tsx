@@ -166,7 +166,7 @@ export function SetRow({
     confirmDestructive(t('logger.removeSetTitle'), t('logger.removeSetBody', { n }), t('logger.remove'), handlers.onRemove, t('logger.cancel'));
   }
 
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }];
+  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.borderStrong }];
   const target = targetText(set.targetReps, set.targetLoadGrams, unit, t);
   const label = loadLabel(set.loadMode, unit, t);
   const web = Platform.OS === 'web';
@@ -231,7 +231,7 @@ export function SetRow({
             styles.check,
             {
               backgroundColor: set.completed ? theme.success : theme.backgroundElement,
-              borderColor: set.completed ? theme.successDeep : theme.border,
+              borderColor: set.completed ? theme.successDeep : theme.borderStrong,
             },
           ]}>
           {set.completed ? (

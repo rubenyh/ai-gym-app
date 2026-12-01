@@ -7,6 +7,8 @@ export type Palette = {
   backgroundElement: string;
   backgroundSelected: string;
   border: string;
+  /** Interactive control outlines (inputs, unchecked toggles): >= 3:1 on background and backgroundElement. */
+  borderStrong: string;
   brand: string;
   brandDeep: string;
   onBrand: string;
@@ -27,6 +29,7 @@ export const palette: Record<'light' | 'dark', Palette> = {
     backgroundElement: '#FFFFFF',
     backgroundSelected: '#DDD6F5',
     border: '#CFC7EE',
+    borderStrong: '#767BAA',
     brand: '#2447D6',
     brandDeep: '#17309A',
     onBrand: '#FFFFFF',
@@ -45,6 +48,7 @@ export const palette: Record<'light' | 'dark', Palette> = {
     backgroundElement: '#1C1F42',
     backgroundSelected: '#2A2E5E',
     border: '#343972',
+    borderStrong: '#6F75B8',
     brand: '#6F8CFF',
     brandDeep: '#3F5BD0',
     onBrand: '#0B0D26',

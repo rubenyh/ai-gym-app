@@ -27,6 +27,9 @@ describe.each(['light', 'dark'] as const)('palette %s', (scheme) => {
     ['brand', 'backgroundElement'],
     ['success', 'backgroundElement'],
     ['brandDeep', 'background'],
+    // Unchecked set circle and logger inputs (input fill = background, inside a backgroundElement card).
+    ['borderStrong', 'backgroundElement'],
+    ['borderStrong', 'background'],
   ];
 
   it.each(text)('%s on %s is >= 4.5:1', (fg, bg) => {
