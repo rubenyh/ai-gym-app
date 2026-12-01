@@ -21,7 +21,7 @@ export function setText(s: SessionDoc['exercises'][number]['sets'][number], unit
   return `${reps} × ${formatWeight(s.loadGrams, unit)}${s.loadMode === 'assisted' ? ' assistance' : ''}`;
 }
 
-/** Completed exercises/sets, duration and volume. Shared by the summary and history detail. */
+/** Completed exercises/sets, duration and volume (history detail). */
 export function SessionStats({ session, unit }: { session: SessionDoc; unit: WeightUnit }) {
   const stats = sessionStats(session);
   return (
@@ -33,6 +33,16 @@ export function SessionStats({ session, unit }: { session: SessionDoc; unit: Wei
         <ThemedText>Duration {formatClock(stats.durationMs)}</ThemedText>
         <ThemedText>Volume {formatVolume(stats.volumeGramReps, unit)}</ThemedText>
       </Card>
+      <CompletedExercises session={session} unit={unit} />
+      {session.notes ? <ThemedText themeColor="textSecondary">{session.notes}</ThemedText> : null}
+    </>
+  );
+}
+
+/** Each exercise with completed sets and those sets (exercise names stay as stored, wrapping in full). */
+export function CompletedExercises({ session, unit }: { session: SessionDoc; unit: WeightUnit }) {
+  return (
+    <>
       {session.exercises
         .filter((e) => e.sets.some((s) => s.completed))
         .map((e) => (
@@ -52,7 +62,6 @@ export function SessionStats({ session, unit }: { session: SessionDoc; unit: Wei
             ) : null}
           </Card>
         ))}
-      {session.notes ? <ThemedText themeColor="textSecondary">{session.notes}</ThemedText> : null}
     </>
   );
 }
@@ -106,6 +115,10 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
         <StatTile label={t('summary.volume')} value={formatVolume(stats.volumeGramReps, unit)} />
         <StatTile label={t('summary.sets')} value={String(stats.sets)} />
       </View>
+      <ThemedText type="smallBold" accessibilityRole="header">
+        {t('summary.exercises')}
+      </ThemedText>
+      <CompletedExercises session={session} unit={unit} />
       <SummaryRewards sessionId={sessionId} />
 
       <PressableButton size="lg" label={t('summary.done')} onPress={done} testID="summary-done" />

@@ -115,6 +115,7 @@ export const es: Record<MessageKey, Message> = {
   'summary.duration': 'Duración',
   'summary.volume': 'Volumen',
   'summary.sets': 'Series',
+  'summary.exercises': 'Ejercicios completados',
   'summary.rewards': 'Recompensas',
   'summary.noXp': 'Sin XP: completa al menos una serie para ganarla.',
   'summary.weightPr': 'Nuevo récord de peso: {exercise} {value}',

@@ -353,6 +353,21 @@ function finishedSession(name = 'Push day'): SessionDoc {
 }
 
 describe('SummaryScreen', () => {
+  it('lists completed exercises and sets in the user unit, skipping uncompleted sets, names wrapping in full', async () => {
+    const doc = finishedSession();
+    const exercise = doc.exercises[0];
+    exercise.exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
+    exercise.sets.push({ ...exercise.sets[0], id: '44444444-4444-4444-8444-444444444444', position: 1, completed: false, completedAt: null, reps: 3 });
+    mockState.session = doc;
+    mockState.unit = 'lb';
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    const name = screen.getByRole('header', { name: exercise.exerciseName });
+    expect(name.props.numberOfLines).toBeUndefined();
+    expect(screen.getByText(/^Set 1: 8 reps × \d+(\.\d+)? lb$/)).toBeTruthy();
+    expect(screen.queryByText(/^Set 2:/)).toBeNull();
+  });
+
+
   it('reads header, stat tiles, rewards, then Done before the secondary actions', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
@@ -362,6 +377,9 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('Volume')).toBeTruthy();
     expect(screen.getByText('Sets')).toBeTruthy();
     expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Completed exercises' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Bench press' })).toBeTruthy();
+    expect(screen.getByText('Set 1: 8 reps × 60 kg')).toBeTruthy();
     expect(screen.getByTestId('summary-rewards')).toBeTruthy();
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
       'Done',
@@ -386,6 +404,7 @@ describe('SummaryScreen', () => {
       'Publicar en la comunidad',
     ]);
     expect(screen.getByText('Duración')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Ejercicios completados' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar como rutina' }));
     expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
     expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();

@@ -116,6 +116,7 @@ export const en = {
   'summary.duration': 'Duration',
   'summary.volume': 'Volume',
   'summary.sets': 'Sets',
+  'summary.exercises': 'Completed exercises',
   'summary.rewards': 'Rewards',
   'summary.noXp': 'No XP: complete at least one set to earn it.',
   'summary.weightPr': 'New weight record: {exercise} {value}',
