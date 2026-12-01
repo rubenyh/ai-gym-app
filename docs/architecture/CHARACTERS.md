@@ -1,6 +1,6 @@
 # Characters: Rive contract (for the Rive designer)
 
-Status: contract frozen 2026-11-29 (UI identity slice, [design spec](../superpowers/specs/2026-11-29-ui-identity-design.md#characters-rive-contract); decision D-36 is being recorded). Requirements: GAME-02, NFR-06.
+Status: contract frozen 2026-11-29 (UI identity slice, [design spec](../superpowers/specs/2026-11-29-ui-identity-design.md#characters-rive-contract); decision D-36). Requirements: GAME-02, NFR-06.
 Code: [`app/src/components/characters/contract.ts`](../../app/src/components/characters/contract.ts) (source of
 truth for the names below), static art in `coach-art.tsx` / `pet-art.tsx`, runtime adapters in
 `rive-character.tsx` (Android/iOS) and `rive-character.web.tsx` (web).

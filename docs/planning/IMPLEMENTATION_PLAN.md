@@ -505,6 +505,33 @@ Blockers: **O-10** reference devices; **O-11** only if external release is plann
 
 ---
 
+## UI identity slice (2026-11-29)
+
+Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowers/specs/2026-11-29-ui-identity-design.md), plan [2026-11-29-ui-identity-slice.md](../superpowers/plans/2026-11-29-ui-identity-slice.md), decision D-36, character contract [CHARACTERS.md](../architecture/CHARACTERS.md). Milestone: M7 (polish). Code-complete for the Home, train, celebrate path:
+
+| Area | Commits |
+| --- | --- |
+| Design tokens with WCAG contrast check | `31a2d17` |
+| Nunito typography | `6156388` |
+| es/en translations with device locale | `e5e6a0c` |
+| Motion keyframes and haptics wrapper | `5c2c21e` |
+| 3D buttons, cards, chips, XP bar, progress ring | `7cb72ba`, `2704970` |
+| Character contract, static art, Rive data binding | `2c58124` |
+| Provisional Lottie moments | `02befd6`, `2677129` |
+| Confirmed-only celebration queue | `dc507d6` |
+| Branded tab shell with desktop side rail | `c199212` |
+| Home redesign | `dcd1662` |
+| Hevy-dense logger with instant set completion | `fd62a14`, `8668507`, `f1fd85c` |
+| Workout summary with confirmed celebrations | `7f89007`, `254ab12` |
+
+Checks run: `npm run typecheck`, `npm run lint` and `npm test` (36 suites passed, 1 skipped; 290 tests passed, 11 skipped), last run by the Task 12 implementer at `254ab12`.
+
+Not run yet: the Playwright browser pass on the web build (Task 14; results to be added here), native builds and devices, VoiceOver/TalkBack, real `.riv` files (O-03), and the backend suites in this clone.
+
+Task 14 results: _pending_.
+
+---
+
 ## First concrete step
 
 All milestones are code-complete. The next step is the device checkpoint above (needs O-13 or an EAS/Linux build),
