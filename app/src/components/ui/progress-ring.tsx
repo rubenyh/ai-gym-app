@@ -57,8 +57,9 @@ export function ProgressRing({
           fill="none"
           strokeDasharray={circumference}
           animatedProps={animatedProps}
-          rotation={-90}
-          origin={`${size / 2}, ${size / 2}`}
+          // Start at 12 o'clock. An SVG transform string, not rotation/origin: on web those reach the DOM as
+          // invalid `rotation`/`transform-origin` attributes and the arc started at 3 o'clock.
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
       <View style={styles.center}>{children}</View>

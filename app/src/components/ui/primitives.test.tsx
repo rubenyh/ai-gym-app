@@ -7,6 +7,17 @@ import { haptic } from '@/design/haptics';
 import { Chip, PressableButton, ProgressRing, XpBar } from './index';
 
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
+// Records the props ProgressRing passes to <Circle> before react-native-svg turns them into a native matrix.
+const mockCircleProps: Record<string, unknown>[] = [];
+jest.mock('react-native-svg', () => {
+  const actual = jest.requireActual<typeof import('react-native-svg')>('react-native-svg');
+  const React = jest.requireActual<typeof import('react')>('react');
+  const Circle = React.forwardRef<unknown, Record<string, unknown>>(function RecordingCircle(props, ref) {
+    mockCircleProps.push(props);
+    return React.createElement(actual.Circle, { ...props, ref } as never);
+  });
+  return { ...actual, __esModule: true, default: actual.default, Circle };
+});
 
 describe('PressableButton', () => {
   it('calls onPress once and fires a light haptic for primary', async () => {
@@ -52,6 +63,19 @@ describe('ProgressRing', () => {
   it('clamps now to max', async () => {
     await render(<ProgressRing value={5} max={3} label="Weekly" />);
     expect(screen.getByRole('progressbar').props.accessibilityValue).toEqual({ min: 0, max: 3, now: 3 });
+  });
+
+  it('starts the arc at the top with an SVG transform, not rotation/origin (invalid DOM props on web)', async () => {
+    mockCircleProps.length = 0;
+    const { container } = await render(<ProgressRing value={1} max={2} label="Weekly" size={88} />);
+    const arc = mockCircleProps.filter((p) => p.strokeLinecap === 'round').at(-1)!;
+    expect(arc.rotation).toBeUndefined();
+    expect(arc.origin).toBeUndefined();
+    expect(arc.transform).toBe('rotate(-90 44 44)');
+    // Native output is the same −90° turn about the centre: matrix [cos, sin, −sin, cos, e, f].
+    const host = container.queryAll((n) => n.type === 'RNSVGCircle' && n.props.strokeLinecap !== undefined);
+    const matrix = host.at(-1)!.props.matrix as number[];
+    [0, -1, 1, 0, 0, 88].forEach((v, i) => expect(matrix[i]).toBeCloseTo(v));
   });
 });
 
