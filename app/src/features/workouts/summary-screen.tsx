@@ -10,7 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import type { SessionDoc } from '@/domain/contracts';
 import { SummaryRewards } from '@/features/progress/summary-rewards';
-import { formatVolume, formatWeight, type WeightUnit } from '@/domain/units';
+import { formatVolume, formatVolumeValue, formatWeight, volumeUnit, type WeightUnit } from '@/domain/units';
 import { useT } from '@/i18n';
 
 import { errorMessage, formatClock, sessionStats, SyncBadge, useWeightUnit } from './common';
@@ -112,7 +112,8 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
       <SyncBadge meta={session} />
       <View style={styles.tiles}>
         <StatTile label={t('summary.duration')} value={formatClock(stats.durationMs)} />
-        <StatTile label={t('summary.volume')} value={formatVolume(stats.volumeGramReps, unit)} />
+        {/* Unit on its own line: "855 kg·reps" broke mid-word ("kg·re / ps") in a 390 px tile. */}
+        <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} hint={volumeUnit(unit)} />
         <StatTile label={t('summary.sets')} value={String(stats.sets)} />
       </View>
       <ThemedText type="smallBold" accessibilityRole="header">

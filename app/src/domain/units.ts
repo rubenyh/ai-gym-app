@@ -21,7 +21,16 @@ export function formatWeight(grams: number | null, unit: WeightUnit, withUnit = 
 }
 
 /** Volume label for kg·reps or lb·reps from gram·reps. */
-export function formatVolume(gramReps: number, unit: WeightUnit): string {
+/** Volume number without its unit, for layouts that show the unit separately (see volumeUnit). */
+export function formatVolumeValue(gramReps: number, unit: WeightUnit): string {
   const value = unit === 'kg' ? gramReps / 1000 : gramReps / GRAMS_PER_LB;
-  return `${Math.round(value).toLocaleString('en-US')} ${unit}·reps`;
+  return Math.round(value).toLocaleString('en-US');
+}
+
+export function volumeUnit(unit: WeightUnit): string {
+  return `${unit}·reps`;
+}
+
+export function formatVolume(gramReps: number, unit: WeightUnit): string {
+  return `${formatVolumeValue(gramReps, unit)} ${volumeUnit(unit)}`;
 }
