@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { FormMessage } from '@/components/form';
@@ -26,6 +26,16 @@ export type SetRowHandlers = {
 /** Fixed-width columns (index, inputs, check) stop scaling here so values never clip at large system text. */
 export const FONT_CAP = 1.4;
 
+/**
+ * Below this window width the one-line row (≈300 px plus screen and card padding) no longer fits, e.g. 375 px
+ * phones or 200 % browser zoom (195 px): the row then wraps its controls and labels each field itself.
+ */
+export const COMPACT_SET_ROW_WIDTH = 380;
+
+function useCompactSetRow() {
+  return useWindowDimensions().width < COMPACT_SET_ROW_WIDTH;
+}
+
 const english = createTranslator('en');
 
 export function loadLabel(mode: PerformedSet['loadMode'], unit: WeightUnit, t: Translate = english) {
@@ -41,6 +51,8 @@ export function targetText(targetReps: number | null, targetLoadGrams: number | 
 /** Column header for the dense set rows; shares the row's column widths. */
 export function SetHeader({ unit }: { unit: WeightUnit }) {
   const t = useT();
+  // Compact rows label their own fields; header columns would not line up with wrapped controls.
+  if (useCompactSetRow()) return null;
   return (
     <View style={styles.row} accessible={false}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.index}>
@@ -158,78 +170,117 @@ export function SetRow({
   const target = targetText(set.targetReps, set.targetLoadGrams, unit, t);
   const label = loadLabel(set.loadMode, unit, t);
   const web = Platform.OS === 'web';
+  const compact = useCompactSetRow();
+  const columnStyle = compact ? styles.fieldInput : styles.col;
+
+  const indexText = (
+    <ThemedText type="number" maxFontSizeMultiplier={FONT_CAP} style={styles.index}>
+      {n}
+    </ThemedText>
+  );
+  const previousText = (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
+      {compact ? `${t('logger.previous')}: ${previous ?? '—'}` : (previous ?? '—')}
+    </ThemedText>
+  );
+  const loadInput = showLoad ? (
+    <TextInput
+      accessibilityLabel={t('logger.setLoad', { n, label })}
+      keyboardType="decimal-pad"
+      value={loadText}
+      onChangeText={setLoadText}
+      onBlur={commitLoad}
+      onSubmitEditing={commitLoad}
+      placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : '—'}
+      placeholderTextColor={theme.textSecondary}
+      maxFontSizeMultiplier={FONT_CAP}
+      style={[inputStyle, columnStyle, styles.numberInput]}
+    />
+  ) : (
+    <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.bodyweight')} style={[columnStyle, styles.center]}>
+      {t('logger.bodyweightShort')}
+    </ThemedText>
+  );
+  const repsInput = (
+    <TextInput
+      accessibilityLabel={t('logger.setReps', { n })}
+      keyboardType="number-pad"
+      value={repsText}
+      onChangeText={setRepsText}
+      onBlur={commitReps}
+      // Web: Enter in the last field completes the set. Native keeps commit-only (the keyboard "done" key).
+      onSubmitEditing={web && !set.completed ? toggle : commitReps}
+      placeholder={set.targetReps !== null ? String(set.targetReps) : '0'}
+      placeholderTextColor={theme.textSecondary}
+      maxFontSizeMultiplier={FONT_CAP}
+      style={[inputStyle, columnStyle, styles.numberInput]}
+    />
+  );
+  const buttons = (
+    <View style={styles.row}>
+      <Animated.View style={sink.animatedStyle}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={set.completed ? t('logger.completedSet', { n }) : t('logger.completeSet', { n })}
+          accessibilityState={{ selected: set.completed }}
+          {...(web ? { 'aria-pressed': set.completed } : {})}
+          onPress={toggle}
+          onPressIn={sink.onPressIn}
+          onPressOut={sink.onPressOut}
+          style={[
+            styles.check,
+            {
+              backgroundColor: set.completed ? theme.success : theme.backgroundElement,
+              borderColor: set.completed ? theme.successDeep : theme.border,
+            },
+          ]}>
+          {set.completed ? (
+            <Animated.View entering={pop}>
+              <ThemedText type="heading" maxFontSizeMultiplier={FONT_CAP} style={{ color: theme.onBrand }}>
+                ✓
+              </ThemedText>
+            </Animated.View>
+          ) : null}
+        </Pressable>
+      </Animated.View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={confirmRemove} style={styles.more}>
+        <ThemedText type="heading" themeColor="textSecondary">
+          …
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
-        <ThemedText type="number" maxFontSizeMultiplier={FONT_CAP} style={styles.index}>
-          {n}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
-          {previous ?? '—'}
-        </ThemedText>
-        {showLoad ? (
-          <TextInput
-            accessibilityLabel={t('logger.setLoad', { n, label })}
-            keyboardType="decimal-pad"
-            value={loadText}
-            onChangeText={setLoadText}
-            onBlur={commitLoad}
-            onSubmitEditing={commitLoad}
-            placeholder={set.targetLoadGrams !== null ? formatWeight(set.targetLoadGrams, unit, false) : '—'}
-            placeholderTextColor={theme.textSecondary}
-            maxFontSizeMultiplier={FONT_CAP}
-            style={[inputStyle, styles.col, styles.numberInput]}
-          />
-        ) : (
-          <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.bodyweight')} style={[styles.col, styles.center]}>
-            {t('logger.bodyweightShort')}
-          </ThemedText>
-        )}
-        <TextInput
-          accessibilityLabel={t('logger.setReps', { n })}
-          keyboardType="number-pad"
-          value={repsText}
-          onChangeText={setRepsText}
-          onBlur={commitReps}
-          // Web: Enter in the last field completes the set. Native keeps commit-only (the keyboard "done" key).
-          onSubmitEditing={web && !set.completed ? toggle : commitReps}
-          placeholder={set.targetReps !== null ? String(set.targetReps) : '0'}
-          placeholderTextColor={theme.textSecondary}
-          maxFontSizeMultiplier={FONT_CAP}
-          style={[inputStyle, styles.col, styles.numberInput]}
-        />
-        <Animated.View style={sink.animatedStyle}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={set.completed ? t('logger.completedSet', { n }) : t('logger.completeSet', { n })}
-            accessibilityState={{ selected: set.completed }}
-            {...(web ? { 'aria-pressed': set.completed } : {})}
-            onPress={toggle}
-            onPressIn={sink.onPressIn}
-            onPressOut={sink.onPressOut}
-            style={[
-              styles.check,
-              {
-                backgroundColor: set.completed ? theme.success : theme.backgroundElement,
-                borderColor: set.completed ? theme.successDeep : theme.border,
-              },
-            ]}>
-            {set.completed ? (
-              <Animated.View entering={pop}>
-                <ThemedText type="heading" maxFontSizeMultiplier={FONT_CAP} style={{ color: theme.onBrand }}>
-                  ✓
-                </ThemedText>
-              </Animated.View>
-            ) : null}
-          </Pressable>
-        </Animated.View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={confirmRemove} style={styles.more}>
-          <ThemedText type="heading" themeColor="textSecondary">
-            …
-          </ThemedText>
-        </Pressable>
-      </View>
+      {compact ? (
+        <>
+          <View style={styles.row}>
+            {indexText}
+            {previousText}
+          </View>
+          {/* Same DOM order as the wide row (weight → reps → complete → remove); lines wrap left to right. */}
+          <View testID="set-controls" style={[styles.row, styles.wrapRow]}>
+            <View style={styles.field}>
+              <FieldLabel text={unit} />
+              {loadInput}
+            </View>
+            <View style={styles.field}>
+              <FieldLabel text={t('logger.reps')} />
+              {repsInput}
+            </View>
+            {buttons}
+          </View>
+        </>
+      ) : (
+        <View testID="set-controls" style={styles.row}>
+          {indexText}
+          {previousText}
+          {loadInput}
+          {repsInput}
+          {buttons}
+        </View>
+      )}
       {target ? (
         <ThemedText type="small" themeColor="textSecondary">
           {target}
@@ -237,6 +288,15 @@ export function SetRow({
       ) : null}
       <FormMessage text={error} />
     </View>
+  );
+}
+
+/** Visible field label in the compact row; the input keeps its full accessible name, so this is hidden from AT. */
+function FieldLabel({ text }: { text: string }) {
+  return (
+    <ThemedText type="small" themeColor="textSecondary" aria-hidden importantForAccessibility="no-hide-descendants">
+      {text}
+    </ThemedText>
   );
 }
 
@@ -249,6 +309,10 @@ const styles = StyleSheet.create({
   col: { width: 64 },
   center: { textAlign: 'center' },
   spacer: { width: 44 + 44 + Spacing.one },
+  wrapRow: { flexWrap: 'wrap' },
+  // Compact field: grows to the wrapped line's width, never narrower than a 64 px input.
+  field: { flexGrow: 1, flexBasis: 64, minWidth: 64, gap: Spacing.half },
+  fieldInput: { alignSelf: 'stretch' },
   numberInput: { textAlign: 'center' },
   input: { minHeight: 44, borderRadius: radii.md, borderWidth: 1, paddingHorizontal: Spacing.one, fontFamily: 'Nunito_700Bold', fontSize: 16, fontVariant: ['tabular-nums'] },
   check: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 
 import type { SessionDoc } from '@/domain/contracts';
 import type { Repositories, RestTimer } from '@/domain/repositories';
@@ -13,7 +13,7 @@ import { ActiveSessionBar } from './active-session-bar';
 import { REPS_REQUIRED } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
-import { SetRow } from './set-row';
+import { SetHeader, SetRow } from './set-row';
 import { SummaryScreen } from './summary-screen';
 import { WorkoutsHome } from './workouts-home';
 
@@ -103,9 +103,15 @@ jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
+
+function setWidth(width: number) {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setWidth(390);
   mockLocale = 'en-US';
   Object.assign(mockState, { session: makeSession(), active: null, timer: null, unit: 'kg' });
 });
@@ -304,6 +310,55 @@ describe('set completion', () => {
     await render(<LoggerScreen sessionId={SESSION_ID} />);
     const title = screen.getByText('Dumbbell Incline Alternating Hammer Curl With Supination');
     expect(title.props.numberOfLines).toBeUndefined();
+  });
+});
+
+describe('SetRow at 200 % zoom (195 px)', () => {
+  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() });
+
+  it('keeps the one-line row at 390 px', async () => {
+    const set = makeSession().exercises[0].sets[0];
+    await render(<SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />);
+    expect(screen.getByText('8 × 60 kg')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).width).toBe(64);
+  });
+
+  it('wraps the controls, moves previous above them and drops the column header', async () => {
+    setWidth(195);
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <>
+        <SetHeader unit="kg" />
+        <SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />
+      </>,
+    );
+    // The header's columns no longer line up with wrapped controls; each field has its own visible label.
+    expect(screen.queryByText('#')).toBeNull();
+    expect(screen.getByText('Previous: 8 × 60 kg')).toBeTruthy();
+    // Visible labels, hidden from assistive tech (the inputs carry the full accessible names).
+    expect(screen.getByText('kg', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Reps', { includeHiddenElements: true })).toBeTruthy();
+    const controls = screen.getByTestId('set-controls');
+    expect(StyleSheet.flatten(controls.props.style).flexWrap).toBe('wrap');
+    // No fixed 64 px input columns: the inputs take the wrapped line's width.
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).width).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 Weight (kg)').props.style).width).toBeUndefined();
+  });
+
+  it('keeps weight → reps → complete order and 44×44 targets', async () => {
+    setWidth(195);
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const h = handlers();
+    await render(<SetRow set={set} index={0} unit="kg" handlers={h} />);
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1|Remove set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1', 'Remove set 1']);
+    for (const name of ['Complete set 1', 'Remove set 1']) {
+      const style = StyleSheet.flatten(screen.getByLabelText(name).props.style);
+      expect(style.width).toBeGreaterThanOrEqual(44);
+      expect(style.height).toBeGreaterThanOrEqual(44);
+    }
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(h.onToggle).toHaveBeenCalledWith(true);
   });
 });
 
