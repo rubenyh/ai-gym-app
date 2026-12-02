@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useRepositories } from '@/db/repositories-context';
 import type { SessionDoc } from '@/domain/contracts';
@@ -17,10 +17,13 @@ const NO_SESSIONS: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] = [];
 const NO_IDS: readonly string[] = [];
 const readSeenKeys = (r: Repositories) => r.celebrations.seenKeys();
 
+type Shown = { repos: Repositories; item: Celebration };
+
 /**
  * Next server-confirmed celebration for the focused screen (Home, workout summary). Reads re-run on focus
  * like the progress screens, so set saves in the logger cause no history reads here. An item is marked seen
- * the moment it is shown, so two screens never both show it; it stays `current` until `dismiss()`.
+ * the moment it is shown, so two screens never both show it; it stays `current` until `dismiss()`, which hands
+ * over to the next item in the same update (no empty `current` in between, so the overlay's Modal stays open).
  * A screen that already loaded full history (Home's `useProgressData().sessions`) passes it as `sessions` so
  * focus does not trigger a second full-history read. Pass it always or never at a given call site.
  */
@@ -47,30 +50,44 @@ export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & P
   }, [summary, seenKeys, week]);
 
   // Keyed by account: an item shown for one account never carries over after an account switch.
-  const [shown, setShown] = useState<{ repos: Repositories; item: Celebration } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  // Mirrors `shown` synchronously, so a second dismiss in the same tick sees the hand-over of the first.
+  const shownRef = useRef<Shown | null>(null);
   const current = shown?.repos === repos ? shown.item : null;
 
-  useEffect(() => {
-    if (!focused || current || !hasWork) return;
-    // The snapshot may be stale (focus just returned, or another screen took an item): decide on fresh
-    // reward/seen reads. Only the week comes from the focused history snapshot.
+  // Claims the next item: marks it seen and returns it. The snapshot may be stale (focus just returned, or another
+  // screen took an item): decide on fresh reward/seen reads. Only the week comes from the focused history snapshot.
+  const claimNext = useCallback((): Shown | null => {
     const fresh = pendingCelebrations({ summary: repos.rewardCache.get(), seen: new Set(repos.celebrations.seenKeys()), week });
     if (fresh.markBaseline.length) {
       repos.celebrations.markSeen(fresh.markBaseline);
-      return;
+      return null;
     }
     const item = fresh.pending[0];
-    if (!item) return;
+    if (!item) return null;
     repos.celebrations.markSeen([item.key]);
+    return { repos, item };
+  }, [repos, week]);
+
+  useEffect(() => {
+    if (!focused || current || !hasWork) return;
+    const next = claimNext();
+    if (!next) return;
+    shownRef.current = next;
     // Records the item this screen just claimed in SQLite (external write above). It cannot be derived during
     // render: once marked seen it leaves `pending`, yet must stay on screen until dismissed.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShown({ repos, item });
-  }, [focused, current, hasWork, week, repos]);
+    setShown(next);
+  }, [focused, current, hasWork, claimNext]);
 
-  const currentKey = current?.key ?? null;
-  // Bound to the item on screen: a repeated call (double tap) never dismisses the next item.
-  const dismiss = useCallback(() => setShown((s) => (s && s.item.key === currentKey ? null : s)), [currentKey]);
+  // Bound to the item on screen: a repeated call (double tap) or a late call from a previous item is a no-op.
+  // The next item is claimed here, not in a later effect, so `current` never passes through null between items.
+  const dismiss = useCallback(() => {
+    if (!current || shownRef.current?.item !== current) return;
+    const next = focused ? claimNext() : null;
+    shownRef.current = next;
+    setShown(next);
+  }, [current, focused, claimNext]);
 
   return { current, dismiss };
 }

@@ -34,40 +34,55 @@ export function celebrationTitle(item: Celebration, t: Translate): string {
 }
 
 /**
- * Full-screen moment for the next server-confirmed celebration (design "Summary + celebration"). Renders
- * nothing while the queue is empty. It never blocks navigation: Continue, Escape (web) or Android back
- * dismisses, and a tap on the animation skips it.
+ * Full-screen moment for the next server-confirmed celebration (design "Summary + celebration"). One Modal is
+ * mounted for the whole queue and stays open from the first item to the last: only its content changes (keyed by
+ * item), because unmounting one Modal while mounting the next one is a known iOS failure (the second never
+ * presents). It never blocks navigation: Continue, Escape (web) or Android back dismisses, and a tap on the
+ * animation skips it.
  */
 export function CelebrationOverlay({ sessions }: { sessions?: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] } = {}) {
   const { current, dismiss } = useCelebrationQueue({ sessions });
-  if (!current) return null;
-  // Keyed by item: the next item starts with a fresh (enabled) Continue and a fresh animation.
-  return <CelebrationMoment key={current.key} item={current} onDismiss={dismiss} />;
+  const theme = useTheme();
+  const reduced = useReducedMotion();
+  // Bound to the item on screen: a second press, Escape or back that lands before the next render is ignored.
+  // Compared by identity, so a later item with the same key (another account) is not blocked.
+  const dismissedRef = useRef<Celebration | null>(null);
+  const [dismissed, setDismissed] = useState<Celebration | null>(null);
+  const handleDismiss = useCallback(() => {
+    if (!current || dismissedRef.current === current) return;
+    dismissedRef.current = current;
+    setDismissed(current);
+    dismiss();
+  }, [current, dismiss]);
+
+  return (
+    <Modal
+      visible={!!current}
+      transparent={false}
+      animationType={reduced ? 'none' : 'fade'}
+      onRequestClose={handleDismiss}
+      testID="celebration-overlay">
+      {/* The background stays while iOS fades the Modal out after the last item. */}
+      <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
+        {/* Keyed by item: the next item starts with a fresh (enabled) Continue and a fresh animation. */}
+        {current ? <CelebrationMoment key={current.key} item={current} dismissed={dismissed === current} onDismiss={handleDismiss} /> : null}
+      </SafeAreaView>
+    </Modal>
+  );
 }
 
-function CelebrationMoment({ item, onDismiss }: { item: Celebration; onDismiss: () => void }) {
+function CelebrationMoment({ item, dismissed, onDismiss }: { item: Celebration; dismissed: boolean; onDismiss: () => void }) {
   const t = useT();
-  const theme = useTheme();
   const reduced = useReducedMotion();
   const pop = useEntering('pop');
   const title = celebrationTitle(item, t);
   const titleRef = useRef<ComponentRef<typeof View>>(null);
   const [animationDone, setAnimationDone] = useState(false);
-  // The ref stops a second press that lands before the disabled state renders (double tap).
-  const dismissedRef = useRef(false);
-  const [dismissed, setDismissed] = useState(false);
-
-  const handleDismiss = useCallback(() => {
-    if (dismissedRef.current) return;
-    dismissedRef.current = true;
-    setDismissed(true);
-    onDismiss();
-  }, [onDismiss]);
   const onAnimationDone = useCallback(() => setAnimationDone(true), []);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    // Move keyboard/screen-reader focus to the title once the modal content is in the DOM.
+    // Move keyboard/screen-reader focus to the title once this item's content is in the DOM.
     const id = setTimeout(() => titleRef.current?.focus(), 0);
     return () => clearTimeout(id);
   }, []);
@@ -80,35 +95,26 @@ function CelebrationMoment({ item, onDismiss }: { item: Celebration; onDismiss: 
     );
 
   return (
-    <Modal
-      visible
-      transparent={false}
-      animationType={reduced ? 'none' : 'fade'}
-      onRequestClose={handleDismiss}
-      testID="celebration-overlay">
-      <SafeAreaView style={[styles.flex, { backgroundColor: theme.background }]}>
-        <View accessibilityViewIsModal style={styles.content}>
-          <View style={styles.stage}>
-            <Animated.View entering={pop}>{character}</Animated.View>
-            {/* Under reduced motion the static final frame stays; otherwise the animation leaves once played or skipped. */}
-            {reduced || !animationDone ? (
-              <View style={StyleSheet.absoluteFill}>
-                <LottieMoment kind={item.kind === 'week' ? 'week' : 'burst'} onDone={onAnimationDone} accessibilityLabel={t('celebrate.animation')} />
-              </View>
-            ) : null}
+    <View accessibilityViewIsModal style={styles.content}>
+      <View style={styles.stage}>
+        <Animated.View entering={pop}>{character}</Animated.View>
+        {/* Under reduced motion the static final frame stays; otherwise the animation leaves once played or skipped. */}
+        {reduced || !animationDone ? (
+          <View style={StyleSheet.absoluteFill}>
+            <LottieMoment kind={item.kind === 'week' ? 'week' : 'burst'} onDone={onAnimationDone} accessibilityLabel={t('celebrate.animation')} />
           </View>
-          {/* Focus target on web: the wrapper is focusable programmatically only (tabIndex -1). */}
-          <View ref={titleRef} tabIndex={Platform.OS === 'web' ? -1 : undefined} style={styles.titleBox}>
-            <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
-              {title}
-            </ThemedText>
-          </View>
-          <View style={styles.actions}>
-            <PressableButton size="lg" label={t('celebrate.continue')} onPress={handleDismiss} disabled={dismissed} testID="celebration-continue" />
-          </View>
-        </View>
-      </SafeAreaView>
-    </Modal>
+        ) : null}
+      </View>
+      {/* Focus target on web: the wrapper is focusable programmatically only (tabIndex -1). */}
+      <View ref={titleRef} tabIndex={Platform.OS === 'web' ? -1 : undefined} style={styles.titleBox}>
+        <ThemedText type="subtitle" accessibilityRole="header" style={styles.title}>
+          {title}
+        </ThemedText>
+      </View>
+      <View style={styles.actions}>
+        <PressableButton size="lg" label={t('celebrate.continue')} onPress={onDismiss} disabled={dismissed} testID="celebration-continue" />
+      </View>
+    </View>
   );
 }
 
