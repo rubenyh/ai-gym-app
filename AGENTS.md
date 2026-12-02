@@ -32,6 +32,8 @@ app/                 Expo SDK 58 app (the only mobile app — never create a sec
   src/db/            per-account SQLite (Drizzle schema + migrations)
   src/services/      Supabase client, sync worker, coach client, query provider
   src/domain/        frozen shared contracts (docs/architecture/CONTRACTS.md)
+  src/design/        tokens, motion, haptics, contrast check
+  src/i18n/          es/en translations, device locale
   maestro/           device smoke flows (prepared, not executed)
   src/components/    shared UI and character wrappers
 supabase/            Supabase CLI project: config.toml, migrations/, tests/database (pgTAP), tests/api
@@ -73,7 +75,7 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 | Local SQLite migrations | `npm run db:generate` (in `app/`) | Drizzle; regenerate after editing `app/src/db/schema.ts` |
 | Catalog import | `node scripts/import-exercises.mjs <clone-of-exercises-dataset>` (in `app/`) | writes `assets/catalog/exercises.v1.json` (metadata only, pinned SHA in ATTRIBUTION.md) |
 | Lottie build | `node scripts/build-lottie.mjs` (in `app/`) | writes `assets/lottie/*.json` from `src/design/tokens.ts` palette; run 2026-11-29, second run produces no diff |
-| Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 10 tests; real engine + repositories vs local stack; refuses non-local URLs |
+| Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 11 tests; real engine + repositories vs local stack; refuses non-local URLs |
 | Coach tests | `.venv/Scripts/python -m pytest -q` (in `services/coach-api/`, venv per [its README](services/coach-api/README.md)) | passes, 51 with local env exported (`set -a; eval "$(supabase status -o env)"; set +a`); without it the 5 integration tests skip. They use a scripted model and the local stack, no Gemini key |
 
 Full local setup (prerequisites, env files, stack, app, coach): [docs/guides/SETUP.md](docs/guides/SETUP.md).
