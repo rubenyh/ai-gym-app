@@ -524,11 +524,46 @@ Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowe
 | Hevy-dense logger with instant set completion | `fd62a14`, `8668507`, `f1fd85c` |
 | Workout summary with confirmed celebrations | `7f89007`, `254ab12` |
 
-Checks run: `npm run typecheck`, `npm run lint` and `npm test` (36 suites passed, 1 skipped; 290 tests passed, 11 skipped), last run by the Task 12 implementer at `254ab12`.
+Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, taken at `c8a028a`; the docs commits of this round follow):
 
-Not run yet: the Playwright browser pass on the web build (Task 14; results to be added here), native builds and devices, VoiceOver/TalkBack, real `.riv` files (O-03), and the backend suites in this clone.
+| Commit | Subject |
+| --- | --- |
+| `addf0e9` | docs: record UI identity decisions (D-36) |
+| `02dfa53` | docs: split D-36 status into confirmed (C-11) and builder defaults |
+| `ab62ee6` | fix(ui): use dotlottie-react's exported setWasmUrl on web |
+| `4b1a4b9` | fix(ui): flat styles for web tab Slot children; svg translate on web |
+| `d5fc697` | fix(ui): web rail stacks tabs in a column; bottom bar wraps at 200 % zoom |
+| `720e701` | fix(ui): web entering animations use Reanimated presets, not Keyframes |
+| `9d44441` | fix(ui): set row wraps below 380 px so 200 % zoom clips nothing |
+| `2d0a593` | fix(ui): progress ring rotates with an SVG transform string |
+| `5632616` | fix(ui): summary volume tile shows the unit as its own line |
+| `2d1be8e` | fix(ui): unique clipPath id per CoachArt instance |
+| `15e5da9` | fix(i18n): cache one translator per locale, lazy PluralRules with fallback |
+| `7d4586b` | fix(ui): borderStrong token gives logger controls 3:1 contrast |
+| `cbabd09` | chore: ignore local .superpowers/ agent workspace |
+| `ef24bdf` | docs: drop link to the local-only slice plan |
+| `3c60bfd` | fix(ui): keep one celebration Modal open across the queue |
+| `72426f9` | docs(decisions): note celebration Modal sequencing is unverified on iOS |
+| `c8821a4` | fix(ui): ignore celebration input for motion.slow after each new item |
+| `cf51ba5` | docs(decisions): record the 400 ms celebration input lockout |
+| `ddf45c2` | fix(ui): translate slice copy and headers, wrap active session bar, Done goes Home |
+| `50c50c1` | feat(workouts): fire a success haptic after finishing a workout |
+| `f6175b1` | feat(characters): fire summary pet celebrate, size Home coach 64, align CHARACTERS.md with wiring |
+| `7d9ec3e` | chore(app): remove unused Meter and logger i18n keys |
+| `c8a028a` | fix(progress): silence set-state-in-effect lint for the summary celebrate signal |
 
-Task 14 results: _pending_.
+Frontend checks at `c8a028a`: `npm test` 38 suites passed, 1 skipped; 325 tests passed, 11 skipped. Typecheck 0 errors; lint clean. Method: `npx jest --runTestsByPath <all test files>` and typed-route regeneration before `tsc`, because under Node 24.19 with the repo inside OneDrive, Node reports OneDrive cloud files as symlinks, so jest pattern discovery finds "No tests found" and expo typed-route generation emits no routes (a local environment quirk, not a repo change; the AGENTS.md command statuses are unchanged).
+
+Backend suites at `02dfa53` (backend untouched since), run by the controller: `bash scripts/supabase-ready.sh` ok; `supabase test db` Files=13 Tests=248 PASS; `npm run test:integration` 11/11; coach `pytest` 51 passed (local env); `node --test supabase/tests/api/*.test.mjs` 21/21 twice (one run right after `db reset` was 15/21 on duplicate handles, so it is flaky right after a reset); `supabase db lint --local --level warning` no errors.
+
+Task 14 results (Playwright MCP on `npx expo start --web --port 8081` plus the local stack):
+
+- Run 3 (`4b1a4b9`): full flow sign-up, onboarding, Home, 2 sets (Enter completes), finish, summary, 4 confirmed overlays, Continue, no replay on reload; light, dark, es-MX and reduced motion. Six bugs found (rail laid out as a row; web entering left `position: absolute`; 200 % zoom overflow of the tab bar and set row; progress-ring transform-origin DOM warning; volume unit wrap; coach stripe clip id collision), fixed in `d5fc697..2d1be8e`.
+- Run 4 (`2d1be8e`): 8/8 re-checks pass; regression sweep light and es-MX pass; no console errors.
+- Viewports 390x844, 820x1180, 1440x900. Earlier blockers were fixed in `ab62ee6` and `4b1a4b9`.
+- Closing-round Playwright pass: pending.
+
+Not run or not verifiable: native builds (O-13 Windows path length; O-06 iOS needs macOS or EAS), devices, VoiceOver/TalkBack, final Rive `.riv` files (not authored), live Gemini.
 
 ---
 
