@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { XpBar } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -29,11 +28,6 @@ export function Muted({ children, testID }: { children: ReactNode; testID?: stri
       {children}
     </ThemedText>
   );
-}
-
-/** Horizontal meter; delegates to the shared XpBar. */
-export function Meter(props: { value: number; max: number; label: string }) {
-  return <XpBar {...props} />;
 }
 
 /** Per-session bars of actual results (top load, or reps for bodyweight) plus a text table. */
