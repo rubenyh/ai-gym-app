@@ -56,6 +56,8 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
 /** Celebrating pet and proud coach; the pet's celebrate trigger fires once after mount (design: summary = pet celebrate). */
 function SummaryCharacters({ petStage }: { petStage: number }) {
   const [celebrateSignal, setCelebrateSignal] = useState(0);
+  // Intentional: the signal must increment after mount so the wrapper treats it as a fresh celebration.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setCelebrateSignal(1), []);
   return (
     <View style={styles.characters}>
