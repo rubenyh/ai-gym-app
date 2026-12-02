@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -46,11 +47,20 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
       {prs.map((p) => (
         <PrLine key={`${p.exerciseKey}|${p.kind}|${p.loadGrams}`} pr={p} unit={unit} pendingLabel={session.pendingOps > 0 ? pending : null} />
       ))}
-      <View style={styles.characters}>
-        <PetCharacter stage={progression.petStage} mood="celebrating" size={120} />
-        <CoachCharacter mood="proud" size={96} />
-      </View>
+      <SummaryCharacters petStage={progression.petStage} />
       <CelebrationOverlay sessions={sessions} />
+    </View>
+  );
+}
+
+/** Celebrating pet and proud coach; the pet's celebrate trigger fires once after mount (design: summary = pet celebrate). */
+function SummaryCharacters({ petStage }: { petStage: number }) {
+  const [celebrateSignal, setCelebrateSignal] = useState(0);
+  useEffect(() => setCelebrateSignal(1), []);
+  return (
+    <View style={styles.characters}>
+      <PetCharacter stage={petStage} mood="celebrating" size={120} celebrateSignal={celebrateSignal} />
+      <CoachCharacter mood="proud" size={96} />
     </View>
   );
 }

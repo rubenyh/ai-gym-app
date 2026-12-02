@@ -46,6 +46,11 @@ jest.mock('@/db/repositories-context', () => {
     },
   };
 });
+const mockPetSignals: number[] = [];
+jest.mock('@/components/characters/characters', () => {
+  const actual = jest.requireActual('@/components/characters/characters');
+  return { ...actual, PetCharacter: (p: { celebrateSignal?: number }) => (mockPetSignals.push(p.celebrateSignal ?? 0), actual.PetCharacter(p)) };
+});
 const mockCalls = { consistency: 0, records: 0 };
 jest.mock('./calc/consistency', () => {
   const actual = jest.requireActual('./calc/consistency');
@@ -148,6 +153,15 @@ describe('progress screens', () => {
     expect(mockHistory).toHaveBeenCalledTimes(reads);
     for (let i = 0; i < 3; i++) await act(async () => mockListeners.forEach((l) => l()));
     expect(mockHistory).toHaveBeenCalledTimes(reads + 3);
+  });
+
+  it('fires the summary pet celebrate trigger once after mount, and still renders the static art', async () => {
+    mockPetSignals.length = 0;
+    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    expect(mockPetSignals).toContain(1);
+    expect(mockPetSignals.filter((n) => n > 1)).toHaveLength(0);
+    expect(screen.getByTestId('pet-static')).toBeTruthy();
+    expect(screen.getByTestId('coach-static')).toBeTruthy();
   });
 
   it('marks new records provisional while the workout is unsynced', async () => {

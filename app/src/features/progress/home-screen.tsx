@@ -134,7 +134,7 @@ export function HomeScreen() {
                 </>
               )}
               <View style={styles.coachRow}>
-                <CoachCharacter size={56} forceStatic={!focused} />
+                <CoachCharacter size={64} forceStatic={!focused} />
                 <View style={styles.flex}>
                   <ThemedText type="small" themeColor="textSecondary" testID="coach-tip">
                     {t(tip)}

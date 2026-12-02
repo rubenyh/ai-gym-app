@@ -28,13 +28,12 @@ it sets View Model properties and fires triggers. The character never decides an
 | Artboard | `Coach` |
 | View Model | `CoachVM` |
 | `mood` (number) | `0` idle (hands on hips) · `1` thinking (holding a notebook) · `2` stern (arms crossed) · `3` proud (flexing) · `4` celebrating (jump) |
-| `talking` (boolean) | `true` while the coach is speaking a tip (mouth movement); `false` otherwise |
-| `celebrate` (trigger) | one-shot celebration burst, fired on top of the current mood |
+| `talking` (boolean) | `true` while the coach is speaking a tip (mouth movement); `false` otherwise. Reserved: the app never sets it to `true` yet (no screen shows spoken tips), so the file must work with it always `false` |
+| `celebrate` (trigger) | one-shot celebration burst, fired on top of the current mood. Not fired by any screen yet (the wrapper supports it via `celebrateSignal`) |
 | `tap` (trigger) | the user tapped the coach: a small reaction (wave, nod) |
 
 Where the app uses it (Home and summary are being redesigned in the same slice): Home (small coach next to a one-line tip, `idle`), the Coach tab (`thinking` while a
-draft is being generated, otherwise `idle`), the workout summary (`proud`, `celebrating` for a badge or a week
-met), the logger (`talking` while a tip shows, if any).
+draft is being generated, otherwise `idle`), the workout summary (`proud`; `celebrating` is not used yet). The logger shows no coach, so `talking` is not driven by anything.
 
 ## Pet: `pet.riv`
 
@@ -44,7 +43,7 @@ met), the logger (`talking` while a tip shows, if any).
 | View Model | `PetVM` |
 | `stage` (number) | `1`–`4`: the growth stage. Stages come from `petStageLevels` in `app/src/domain/reward-rules.v1.json` (today levels 1 / 5 / 10 / 20). The app clamps to that range. Each stage should look visibly bigger and stronger. |
 | `mood` (number) | `0` idle · `1` happy (trained today) · `2` celebrating |
-| `celebrate` (trigger) | one-shot celebration (level up, new stage, workout finished) |
+| `celebrate` (trigger) | one-shot celebration. Wired today only on the workout summary pet (`mood` `2`, fired once after the screen mounts). Level-up and new-stage celebrations are not wired to it |
 | `tap` (trigger) | the user tapped the pet: a small reaction (bounce, blink) |
 
 Stage names shown in the app (not in the file): Spark, Rookie, Lifter, Titan (Spanish: Chispa, Novato, Forzudo,
