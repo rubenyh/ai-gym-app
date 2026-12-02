@@ -6,3 +6,6 @@
 # Python (services/coach-api, when created)
 __pycache__/
 .venv/
+
+# Local agent workspaces (SDD ledgers, briefs, review packages)
+.superpowers/
