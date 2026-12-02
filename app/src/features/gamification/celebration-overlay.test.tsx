@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { motion } from '@/design/tokens';
 import { useCountUp } from '@/design/use-count-up';
 
 import { CelebrationOverlay } from './celebration-overlay';
@@ -26,7 +27,16 @@ beforeEach(() => {
   jest.mocked(useReducedMotion).mockReturnValue(false);
 });
 
+/** Each new item ignores input for `motion.slow` (double-tap lockout); tests that dismiss wait it out. */
+const pastLockout = () =>
+  act(async () => {
+    jest.advanceTimersByTime(motion.slow);
+  });
+
 describe('CelebrationOverlay', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
   it('renders nothing when the queue is empty', async () => {
     const view = await render(<CelebrationOverlay />);
     expect(view.toJSON()).toBeNull();
@@ -37,6 +47,7 @@ describe('CelebrationOverlay', () => {
     await render(<CelebrationOverlay />);
     expect(screen.getByText('10 workouts unlocked')).toBeTruthy();
     expect(screen.getByTestId('coach-static')).toBeTruthy();
+    await pastLockout();
     const button = screen.getByRole('button', { name: 'Continue' });
     await fireEvent.press(button);
     await fireEvent.press(button);
@@ -47,6 +58,7 @@ describe('CelebrationOverlay', () => {
   it('Escape on web / Android back (onRequestClose) dismisses once too', async () => {
     mockQueue.current = { kind: 'week', weekStart: '2026-11-23', key: 'week:2026-11-23' };
     await render(<CelebrationOverlay />);
+    await pastLockout();
     const modal = screen.getByTestId('celebration-overlay');
     await act(async () => {
       modal.props.onRequestClose();
@@ -66,13 +78,34 @@ describe('CelebrationOverlay', () => {
     expect(screen.queryByTestId('lottie')).toBeNull();
     expect(mockQueue.dismiss).not.toHaveBeenCalled();
 
+    await pastLockout();
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     mockQueue.current = { kind: 'pet', stage: 2, key: 'pet:2' };
     await view.rerender(<CelebrationOverlay />);
     expect(screen.getByText('Rookie grew!')).toBeTruthy();
     expect(screen.getByTestId('lottie')).toBeTruthy();
+    await pastLockout();
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(mockQueue.dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([false, true])('ignores Continue and back for motion.slow after an item appears (reduced motion: %s)', async (reduced) => {
+    jest.mocked(useReducedMotion).mockReturnValue(reduced);
+    mockQueue.current = { kind: 'level', level: 3, key: 'level:3' };
+    await render(<CelebrationOverlay />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    await act(async () => {
+      screen.getByTestId('celebration-overlay').props.onRequestClose();
+      jest.advanceTimersByTime(motion.slow - 1);
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(mockQueue.dismiss).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(mockQueue.dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('under reduced motion keeps the static final frame and the text', async () => {

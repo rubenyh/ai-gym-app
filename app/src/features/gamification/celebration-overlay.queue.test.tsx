@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Modal } from 'react-native';
 
+import { motion } from '@/design/tokens';
 import type { RewardSummary } from '@/domain/contracts';
 import { sessionFixture } from '@/domain/fixtures';
 import { localDateIn, weekStart } from '@/features/progress/calc/dates';
@@ -67,7 +68,8 @@ const KEYS = ['level:2', 'badge:first_workout', `week:${weekStart(today)}`];
 
 describe('CelebrationOverlay with the real queue', () => {
   type ModalLike = { props: { visible?: boolean }; render(): unknown };
-  // The jest Modal is a class component: each render records which instance rendered and its `visible` then.
+  // Relies on the jest Modal mock (@react-native/jest-preset) being a class: each render records which instance
+  // rendered and its `visible` at that moment.
   let renders: { instance: ModalLike; visible: boolean }[];
   let modalRender: jest.SpyInstance;
   beforeEach(() => {
@@ -79,7 +81,18 @@ describe('CelebrationOverlay with the real queue', () => {
       return original.call(this);
     });
   });
-  afterEach(() => modalRender.mockRestore());
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    modalRender.mockRestore();
+    jest.useRealTimers();
+  });
+
+  /** Each new item ignores input for `motion.slow` (double-tap lockout). */
+  const pastLockout = () =>
+    act(async () => {
+      jest.advanceTimersByTime(motion.slow);
+    });
+  const seenOf = (a: ReturnType<typeof fakeAccount>) => KEYS.filter((k) => a.state.seen.has(k));
 
   async function setUp() {
     const a = fakeAccount();
@@ -97,7 +110,8 @@ describe('CelebrationOverlay with the real queue', () => {
     for (let i = 0; i < TITLES.length; i++) {
       expect(screen.getByText(TITLES[i])).toBeTruthy();
       // Claim-on-show: the item on screen is seen, nothing after it is.
-      expect(KEYS.filter((k) => a.state.seen.has(k))).toEqual(KEYS.slice(0, i + 1));
+      expect(seenOf(a)).toEqual(KEYS.slice(0, i + 1));
+      await pastLockout();
       await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     }
     expect(screen.queryByTestId('celebration-overlay')).toBeNull();
@@ -112,16 +126,44 @@ describe('CelebrationOverlay with the real queue', () => {
     expect(visible[visible.length - 1]).toBe(false);
   });
 
-  it('a double tap of Continue on each item still skips none', async () => {
+  it('two dismissals that land on the same item (Continue + back, one tick) dismiss it once', async () => {
     const a = await setUp();
     for (let i = 0; i < TITLES.length; i++) {
       expect(screen.getByText(TITLES[i])).toBeTruthy();
-      expect(KEYS.filter((k) => a.state.seen.has(k))).toEqual(KEYS.slice(0, i + 1));
+      expect(seenOf(a)).toEqual(KEYS.slice(0, i + 1));
+      await pastLockout();
+      const modal = screen.getByTestId('celebration-overlay');
       const button = screen.getByRole('button', { name: 'Continue' });
-      await fireEvent.press(button);
-      await fireEvent.press(button);
+      // Both reach this item's handlers before React re-renders, like two events in one frame.
+      await act(async () => {
+        modal.props.onRequestClose();
+        await fireEvent.press(button);
+      });
     }
     expect(screen.queryByTestId('celebration-overlay')).toBeNull();
-    expect(a.state.markSeen).toHaveBeenCalledTimes(3);
+    expect(a.state.markSeen.mock.calls).toEqual(KEYS.map((k) => [[k]]));
+  });
+
+  it("a double tap's second tap on the next item's fresh Continue is ignored (lockout)", async () => {
+    const a = await setUp();
+    await pastLockout();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText(TITLES[1])).toBeTruthy();
+
+    // Second tap ~100 ms later, now on the badge's Continue: still inside its lockout window.
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText(TITLES[1])).toBeTruthy();
+    expect(seenOf(a)).toEqual(KEYS.slice(0, 2));
+
+    // Once the window has passed, Continue dismisses the badge as usual.
+    await act(async () => {
+      jest.advanceTimersByTime(motion.slow - 100);
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText(TITLES[2])).toBeTruthy();
+    expect(seenOf(a)).toEqual(KEYS);
   });
 });

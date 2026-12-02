@@ -11,6 +11,7 @@ import { Spacing } from '@/constants/theme';
 import type { SessionDoc } from '@/domain/contracts';
 import type { SyncMeta } from '@/domain/repositories';
 import { useEntering } from '@/design/motion';
+import { motion } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
 import { useT, type Translate } from '@/i18n';
 
@@ -45,11 +46,22 @@ export function CelebrationOverlay({ sessions }: { sessions?: readonly (SessionD
   const theme = useTheme();
   const reduced = useReducedMotion();
   // Bound to the item on screen: a second press, Escape or back that lands before the next render is ignored.
-  // Compared by identity, so a later item with the same key (another account) is not blocked.
+  // Compared by identity, so a later item with the same key (another account) is not blocked. The hook's
+  // `shownRef` guards the same double call on its side (it also claims the next item).
   const dismissedRef = useRef<Celebration | null>(null);
   const [dismissed, setDismissed] = useState<Celebration | null>(null);
+  // Each new item ignores Continue, Escape and back for `motion.slow`, so the second tap of a double tap (which
+  // lands on the next item's fresh Continue) cannot skip it. Kept under reduced motion: it debounces input.
+  const armedRef = useRef<Celebration | null>(null);
+  useEffect(() => {
+    if (!current) return;
+    const id = setTimeout(() => {
+      armedRef.current = current;
+    }, motion.slow);
+    return () => clearTimeout(id);
+  }, [current]);
   const handleDismiss = useCallback(() => {
-    if (!current || dismissedRef.current === current) return;
+    if (!current || armedRef.current !== current || dismissedRef.current === current) return;
     dismissedRef.current = current;
     setDismissed(current);
     dismiss();
