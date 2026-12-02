@@ -507,7 +507,7 @@ Blockers: **O-10** reference devices; **O-11** only if external release is plann
 
 ## UI identity slice (2026-11-29)
 
-Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowers/specs/2026-11-29-ui-identity-design.md), plan [2026-11-29-ui-identity-slice.md](../superpowers/plans/2026-11-29-ui-identity-slice.md), decision D-36, character contract [CHARACTERS.md](../architecture/CHARACTERS.md). Milestone: M7 (polish). Code-complete for the Home, train, celebrate path:
+Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowers/specs/2026-11-29-ui-identity-design.md), decision D-36, character contract [CHARACTERS.md](../architecture/CHARACTERS.md). Milestone: M7 (polish). Code-complete for the Home, train, celebrate path:
 
 | Area | Commits |
 | --- | --- |
