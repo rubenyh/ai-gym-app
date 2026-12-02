@@ -68,7 +68,7 @@ export default function AppTabs() {
       <View
         accessible
         role="tablist"
-        aria-label="Main"
+        aria-label={t('tabs.mainLabel')}
         aria-orientation={rail ? 'vertical' : 'horizontal'}
         // Slot children must get one flat style object, never an array.
         style={StyleSheet.flatten([

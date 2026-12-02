@@ -13,6 +13,7 @@ import { useColorScheme } from 'react-native';
 import { AlertHost } from '@/components/alert-host';
 import { RepositoriesProvider } from '@/db/repositories-context';
 import { AccountProvider, useAccount } from '@/features/account/account-provider';
+import { useT } from '@/i18n';
 import { QueryProvider } from '@/services/query-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -44,6 +45,7 @@ export default function RootLayout() {
 
 /** Route guards: signed out → auth, signed in without profile → onboarding, otherwise the app. */
 function RootStack() {
+  const t = useT();
   const { state } = useAccount();
   const kind = state.kind;
 
@@ -68,7 +70,7 @@ function RootStack() {
   return (
     <Stack>
       <Stack.Protected redirectTo={home} guard={kind === 'ready'}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('tabs.home') }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         {/* Feature stacks; each directory owns its _layout.tsx (docs/planning/IMPLEMENTATION_PLAN.md execution DAG). */}
         <Stack.Screen name="training" options={{ headerShown: false }} />

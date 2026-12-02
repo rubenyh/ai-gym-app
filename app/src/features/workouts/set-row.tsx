@@ -180,7 +180,7 @@ export function SetRow({
   );
   const previousText = (
     <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
-      {compact ? `${t('logger.previous')}: ${previous ?? '—'}` : (previous ?? '—')}
+      {compact ? t('logger.previousValue', { value: previous ?? '—' }) : (previous ?? '—')}
     </ThemedText>
   );
   const loadInput = showLoad ? (

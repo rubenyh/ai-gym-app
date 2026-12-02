@@ -11,14 +11,14 @@ import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import type { SessionDoc } from '@/domain/contracts';
 import { SummaryRewards } from '@/features/progress/summary-rewards';
 import { formatVolume, formatVolumeValue, formatWeight, volumeUnit, type WeightUnit } from '@/domain/units';
-import { useT } from '@/i18n';
+import { useT, type Translate } from '@/i18n';
 
 import { errorMessage, formatClock, sessionStats, SyncBadge, useWeightUnit } from './common';
 
-export function setText(s: SessionDoc['exercises'][number]['sets'][number], unit: WeightUnit) {
-  const reps = `${s.reps ?? 0} reps`;
+export function setText(s: SessionDoc['exercises'][number]['sets'][number], unit: WeightUnit, t: Translate) {
+  const reps = t('logger.targetReps', { reps: s.reps ?? 0 });
   if (s.loadMode === 'bodyweight' || s.loadGrams === null) return reps;
-  return `${reps} × ${formatWeight(s.loadGrams, unit)}${s.loadMode === 'assisted' ? ' assistance' : ''}`;
+  return `${reps} × ${formatWeight(s.loadGrams, unit)}${s.loadMode === 'assisted' ? ` ${t('logger.assist')}` : ''}`;
 }
 
 /** Completed exercises/sets, duration and volume (history detail). */
@@ -41,6 +41,7 @@ export function SessionStats({ session, unit }: { session: SessionDoc; unit: Wei
 
 /** Each exercise with completed sets and those sets (exercise names stay as stored, wrapping in full). */
 export function CompletedExercises({ session, unit }: { session: SessionDoc; unit: WeightUnit }) {
+  const t = useT();
   return (
     <>
       {session.exercises
@@ -52,7 +53,7 @@ export function CompletedExercises({ session, unit }: { session: SessionDoc; uni
               .filter((s) => s.completed)
               .map((s, i) => (
                 <ThemedText key={s.id} type="small">
-                  Set {i + 1}: {setText(s, unit)}
+                  {t('summary.setLine', { n: i + 1, text: setText(s, unit, t) })}
                 </ThemedText>
               ))}
             {e.notes ? (
@@ -81,7 +82,7 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
   const session = useLocalQuery((r) => r.sessions.get(sessionId), [sessionId]);
   const [routineName, setRoutineName] = useState(session?.name ?? '');
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
-  const done = () => router.navigate('/workouts');
+  const done = () => router.navigate('/');
 
   if (!session) {
     return (

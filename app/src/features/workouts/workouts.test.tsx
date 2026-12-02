@@ -400,6 +400,27 @@ describe('ActiveSessionBar', () => {
     await fireEvent.press(screen.getByLabelText('Resume active workout Push day'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/training/session/[id]', params: { id: SESSION_ID } });
   });
+
+  it('never truncates the label or the Resume action, so both wrap at 200 % zoom', async () => {
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    const label = screen.getByText('Workout in progress · Push day');
+    const resume = screen.getByText('Resume');
+    expect(label.props.numberOfLines).toBeUndefined();
+    expect(resume.props.numberOfLines).toBeUndefined();
+    const wraps = (node: typeof label.parent): boolean =>
+      node != null && (StyleSheet.flatten(node.props.style)?.flexWrap === 'wrap' || wraps(node.parent));
+    expect(wraps(label.parent)).toBe(true);
+  });
+
+  it('is translated under es-MX', async () => {
+    mockLocale = 'es-MX';
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    expect(screen.getByText('Entrenamiento en curso · Push day')).toBeTruthy();
+    expect(screen.getByText('Reanudar')).toBeTruthy();
+    expect(screen.getByLabelText('Reanudar el entrenamiento activo Push day')).toBeTruthy();
+  });
 });
 
 function finishedSession(name = 'Push day'): SessionDoc {
@@ -443,7 +464,14 @@ describe('SummaryScreen', () => {
       'Publish to community',
     ]);
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(router.navigate).toHaveBeenCalledWith('/workouts');
+    expect(router.navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('translates the per-set line under es-MX', async () => {
+    mockLocale = 'es-MX';
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByText('Serie 1: 8 reps × 60 kg')).toBeTruthy();
   });
 
   it('shows the volume unit on its own line so it never breaks mid-word', async () => {

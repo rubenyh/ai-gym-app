@@ -6,6 +6,7 @@ import { Card } from '@/components/ui';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocalQuery } from '@/db/repositories-context';
+import { useT } from '@/i18n';
 
 import { openLogger } from './start-session';
 
@@ -15,6 +16,7 @@ import { openLogger } from './start-session';
  */
 export function ActiveSessionBar({ align = 'stretch' }: { align?: 'stretch' | 'end' } = {}) {
   const theme = useTheme();
+  const t = useT();
   const active = useLocalQuery((r) => {
     const s = r.sessions.active();
     return s ? { id: s.id, name: s.name } : null;
@@ -24,15 +26,15 @@ export function ActiveSessionBar({ align = 'stretch' }: { align?: 'stretch' | 'e
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Resume active workout ${active.name}`}
+      accessibilityLabel={t('session.bar.resumeLabel', { name: active.name })}
       onPress={() => openLogger(active.id)}
       style={[styles.wrap, align === 'end' && styles.wrapEnd, { bottom: BottomTabInset + insets.bottom + Spacing.two }]}>
       <Card tone="brand" style={styles.bar}>
-        <ThemedText type="smallBold" numberOfLines={1} style={[styles.grow, { color: theme.onBrand }]}>
-          Workout in progress · {active.name}
+        <ThemedText type="smallBold" style={[styles.grow, { color: theme.onBrand }]}>
+          {t('session.bar.inProgress', { name: active.name })}
         </ThemedText>
-        <ThemedText type="smallBold" style={{ color: theme.onBrand }}>
-          Resume
+        <ThemedText type="smallBold" style={[styles.action, { color: theme.onBrand }]}>
+          {t('session.bar.resume')}
         </ThemedText>
       </Card>
     </Pressable>
@@ -40,7 +42,8 @@ export function ActiveSessionBar({ align = 'stretch' }: { align?: 'stretch' | 'e
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
+  grow: { flex: 1, minWidth: 0 },
+  action: { flexShrink: 0 },
   wrap: { position: 'absolute', left: Spacing.three, right: Spacing.three },
   wrapEnd: { left: undefined, width: 360, maxWidth: '100%' },
   bar: {
@@ -48,6 +51,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
