@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import type { PreviousResult, RestTimer } from '@/domain/repositories';
 import { formatWeight, type WeightUnit } from '@/domain/units';
+import { haptic } from '@/design/haptics';
 import { useTheme } from '@/hooks/use-theme';
 import { ExercisePicker } from '@/features/catalog/catalog-screen';
 import { useT, type Translate } from '@/i18n';
@@ -124,10 +125,12 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
       ]);
       return;
     }
-    run(() => {
+    const finished = run(() => {
       repos.sessions.finish(sessionId);
       router.replace({ pathname: '/training/summary/[id]', params: { id: sessionId } });
     });
+    // Fire-and-forget, only after the write succeeded; the finish never waits on it.
+    if (finished) haptic('success');
   }
 
   const timerForThis = data.timer?.sessionId === sessionId ? data.timer : null;

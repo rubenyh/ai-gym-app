@@ -73,6 +73,7 @@ const mockRepos = {
     previousResults: jest.fn(() => null),
     setCompleted: jest.fn(),
     updateSet: jest.fn(),
+    finish: jest.fn(),
     startEmpty: jest.fn(),
     startFromRoutine: jest.fn(),
     startRestTimer: jest.fn(),
@@ -181,6 +182,26 @@ describe('SetRow commits', () => {
     await view.rerender(<LoggerScreen sessionId={SESSION_ID} />);
     expect(screen.getByLabelText('Set 1 reps').props.value).toBe('5');
     expect(screen.getByLabelText('Set 1 Weight (kg)').props.value).toBe('40');
+  });
+});
+
+describe('finishing the workout', () => {
+  it('fires a success haptic after the finish write, and not when the write fails', async () => {
+    mockState.session = makeSession({ reps: 8, completed: true });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    mockRepos.sessions.finish.mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    await fireEvent.press(screen.getByText('Finish workout'));
+    expect(haptic).not.toHaveBeenCalledWith('success');
+    await fireEvent.press(screen.getByText('Finish workout'));
+    expect(mockRepos.sessions.finish).toHaveBeenCalledTimes(2);
+    const successes = (haptic as jest.Mock).mock.calls.filter(([kind]) => kind === 'success');
+    expect(successes).toHaveLength(1);
+    const successOrder = (haptic as jest.Mock).mock.invocationCallOrder[(haptic as jest.Mock).mock.calls.findIndex(([kind]) => kind === 'success')];
+    expect(mockRepos.sessions.finish.mock.invocationCallOrder[1]).toBeLessThan(successOrder);
+    alert.mockRestore();
   });
 });
 
