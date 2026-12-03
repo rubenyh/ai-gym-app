@@ -53,18 +53,19 @@ export function SetHeader({ unit }: { unit: WeightUnit }) {
   const t = useT();
   // Compact rows label their own fields; header columns would not line up with wrapped controls.
   if (useCompactSetRow()) return null;
+  // One line each: a header word never breaks mid-word; at very large text it ends in an ellipsis instead.
   return (
     <View style={styles.row} accessible={false}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.index}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.index}>
         #
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.previous}>
         {t('logger.previous')}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.col, styles.center]}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.col, styles.center]}>
         {unit}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.col, styles.center]}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.col, styles.center]}>
         {t('logger.reps')}
       </ThemedText>
       <View style={styles.spacer} />
@@ -303,10 +304,13 @@ function FieldLabel({ text }: { text: string }) {
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.half, paddingVertical: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  index: { width: 22 },
-  // Takes the leftover width and wraps (never truncates) so long copy cannot push the row sideways.
-  previous: { flex: 1, minWidth: 40 },
-  col: { width: 64 },
+  index: { width: 22, flexShrink: 0 },
+  // Takes the leftover width and wraps (never truncates) so long copy cannot push the row sideways. Never
+  // narrower than the header word ("Previous" 54.7 px, "Anterior" 52.7 px in Nunito SemiBold 14).
+  previous: { flex: 1, minWidth: 58 },
+  // 64 px when there is room; shrinks to 54 (still fits "102.5" at 16 px) so `previous` keeps its 58 px down to
+  // the 380 px compact threshold: 22 + 58 + 2 × 54 + 92 + 4 gaps = 296 = 380 − screen, card padding and border.
+  col: { flexBasis: 64, flexShrink: 1, minWidth: 54 },
   center: { textAlign: 'center' },
   spacer: { width: 44 + 44 + Spacing.one },
   wrapRow: { flexWrap: 'wrap' },

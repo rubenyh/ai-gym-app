@@ -13,7 +13,7 @@ import { ActiveSessionBar } from './active-session-bar';
 import { REPS_REQUIRED } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
-import { SetHeader, SetRow } from './set-row';
+import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
 import { SummaryScreen } from './summary-screen';
 import { WorkoutsHome } from './workouts-home';
 
@@ -341,7 +341,28 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     const set = makeSession().exercises[0].sets[0];
     await render(<SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />);
     expect(screen.getByText('8 × 60 kg')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).width).toBe(64);
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexBasis).toBe(64);
+  });
+
+  // "Previous" is 54.7 px and "Anterior" 52.7 px in Nunito SemiBold 14 (measured on web); a narrower column broke
+  // the header mid-word ("Anterio" / "r") at 390 px.
+  it.each([
+    ['en-US', 'Previous'],
+    ['es-MX', 'Anterior'],
+  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word) => {
+    mockLocale = locale;
+    setWidth(COMPACT_SET_ROW_WIDTH);
+    await render(<SetHeader unit="kg" />);
+    const header = screen.getByText(word);
+    expect(header.props.numberOfLines).toBe(1);
+    const previous = StyleSheet.flatten(header.props.style);
+    expect(previous.minWidth).toBeGreaterThanOrEqual(58);
+    // Narrowest one-line row: window minus screen padding (2 × 24), card padding (2 × 16) and card border (2 × 2).
+    const row = COMPACT_SET_ROW_WIDTH - 48 - 32 - 4;
+    const index = StyleSheet.flatten(screen.getByText('#').props.style).width;
+    const col = StyleSheet.flatten(screen.getByText('kg').props.style).minWidth;
+    const buttons = 44 + 4 + 44;
+    expect(index + previous.minWidth + 2 * col + buttons + 4 * 4).toBeLessThanOrEqual(row);
   });
 
   it('wraps the controls, moves previous above them and drops the column header', async () => {
