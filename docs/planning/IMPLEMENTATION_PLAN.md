@@ -511,18 +511,18 @@ Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowe
 
 | Area | Commits |
 | --- | --- |
-| Design tokens with WCAG contrast check | `31a2d17` |
-| Nunito typography | `6156388` |
-| es/en translations with device locale | `e5e6a0c` |
-| Motion keyframes and haptics wrapper | `5c2c21e` |
-| 3D buttons, cards, chips, XP bar, progress ring | `7cb72ba`, `2704970` |
-| Character contract, static art, Rive data binding | `2c58124` |
-| Provisional Lottie moments | `02befd6`, `2677129` |
-| Confirmed-only celebration queue | `dc507d6` |
-| Branded tab shell with desktop side rail | `c199212` |
-| Home redesign | `dcd1662` |
-| Hevy-dense logger with instant set completion | `fd62a14`, `8668507`, `f1fd85c` |
-| Workout summary with confirmed celebrations | `7f89007`, `254ab12` |
+| Design tokens with WCAG contrast check | `a3cded7` |
+| Nunito typography | `590c5a7` |
+| es/en translations with device locale | `bc9c339` |
+| Motion keyframes and haptics wrapper | `f7a1876` |
+| 3D buttons, cards, chips, XP bar, progress ring | `ec08404`, `d3ff70c` |
+| Character contract, static art, Rive data binding | `572873a` |
+| Provisional Lottie moments | `6571e45`, `8300d70` |
+| Confirmed-only celebration queue | `5c488f9` |
+| Branded tab shell with desktop side rail | `b344873` |
+| Home redesign | `f1fda34` |
+| Hevy-dense logger with instant set completion | `7aad704`, `73aab04`, `c2ffea5` |
+| Workout summary with confirmed celebrations | `fdd5a77`, `752b2a3` |
 
 Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, taken at `c8a028a`; the docs commits of this round follow):
 
