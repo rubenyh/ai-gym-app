@@ -32,8 +32,8 @@ it sets View Model properties and fires triggers. The character never decides an
 | `celebrate` (trigger) | one-shot celebration burst, fired on top of the current mood. Not fired by any screen yet (the wrapper supports it via `celebrateSignal`) |
 | `tap` (trigger) | the user tapped the coach: a small reaction (wave, nod) |
 
-Where the app uses it (Home and summary are being redesigned in the same slice): Home (small coach next to a one-line tip, `idle`), the Coach tab (`thinking` while a
-draft is being generated, otherwise `idle`), the workout summary (`proud`; `celebrating` is not used yet). The logger shows no coach, so `talking` is not driven by anything.
+Where the app uses it: Home (small coach next to a one-line tip, `idle`), the Coach tab (`thinking` while a
+draft is being generated, otherwise `idle`), the workout summary (`proud`), and the celebration overlay (`celebrating`, for badge and weekly-goal celebrations; it shows over the summary and over Home, and level and pet-stage celebrations show the pet instead). The logger shows no coach, so `talking` is not driven by anything.
 
 ## Pet: `pet.riv`
 
@@ -56,8 +56,8 @@ Both characters are drawn in a **square** frame with `Fit.Contain`, so make the 
 
 | Character | Shown at (points / CSS px) |
 | --- | --- |
-| Pet | 160 by default; about 180 as the Home hero |
-| Coach | 96 by default (Coach tab); smaller (about 64–72) beside tips on Home |
+| Pet | 160 by default (Achievements); 180 as the Home hero, 120 on the workout summary, 200 in the celebration overlay |
+| Coach | 96 by default (Coach tab, workout summary); 64 beside the tip on Home, 200 in the celebration overlay |
 
 Details must read at 64 px. Both appear on light (`#EEE9FB`) and dark (`#12142E`) backgrounds, so avoid outlines
 that vanish on either.
