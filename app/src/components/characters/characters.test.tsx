@@ -95,6 +95,35 @@ describe('PetCharacter', () => {
     expect(mockTrigger).toHaveBeenLastCalledWith('tap');
   });
 
+  // Native shows a spinner until useRiveFile resolves, so the trigger binding mounts only after the load.
+  it('fires a celebrate raised while pet.riv was loading exactly once after it loads', async () => {
+    RIVE_FILES.pet = 1;
+    mockUseRiveFile.mockReturnValue({ riveFile: null, isLoading: true, error: null });
+    const view = await render(<PetCharacter stage={2} celebrateSignal={0} />);
+    await view.rerender(<PetCharacter stage={2} celebrateSignal={1} />);
+    expect(screen.queryByTestId('pet-rive')).toBeNull();
+    expect(mockTrigger).not.toHaveBeenCalled();
+
+    mockUseRiveFile.mockReturnValue(loaded);
+    await view.rerender(<PetCharacter stage={2} celebrateSignal={1} />);
+    expect(screen.getByTestId('pet-rive')).toBeTruthy();
+    expect(mockTrigger).toHaveBeenCalledWith('celebrate');
+    expect(mockTrigger).toHaveBeenCalledTimes(1);
+
+    await view.rerender(<PetCharacter stage={3} celebrateSignal={1} />);
+    expect(mockTrigger).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fire for a celebrate signal the screen already had when it mounted, even after a load', async () => {
+    RIVE_FILES.pet = 1;
+    mockUseRiveFile.mockReturnValue({ riveFile: null, isLoading: true, error: null });
+    const view = await render(<PetCharacter stage={2} celebrateSignal={3} />);
+    mockUseRiveFile.mockReturnValue(loaded);
+    await view.rerender(<PetCharacter stage={2} celebrateSignal={3} />);
+    expect(screen.getByTestId('pet-rive')).toBeTruthy();
+    expect(mockTrigger).not.toHaveBeenCalled();
+  });
+
   it('keeps the static art labelled through a celebrate pop', async () => {
     const view = await render(<PetCharacter stage={4} celebrateSignal={0} />);
     await view.rerender(<PetCharacter stage={4} celebrateSignal={1} />);

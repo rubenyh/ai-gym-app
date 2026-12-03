@@ -43,7 +43,7 @@ draft is being generated, otherwise `idle`), the workout summary (`proud`; `cele
 | View Model | `PetVM` |
 | `stage` (number) | `1`–`4`: the growth stage. Stages come from `petStageLevels` in `app/src/domain/reward-rules.v1.json` (today levels 1 / 5 / 10 / 20). The app clamps to that range. Each stage should look visibly bigger and stronger. |
 | `mood` (number) | `0` idle · `1` happy (trained today) · `2` celebrating |
-| `celebrate` (trigger) | one-shot celebration. Wired today only on the workout summary pet (`mood` `2`, fired once after the screen mounts). Level-up and new-stage celebrations are not wired to it |
+| `celebrate` (trigger) | one-shot celebration. Wired today only on the workout summary pet (`mood` `2`): fired once after the screen mounts, or, if `pet.riv` is still loading then, once after it has loaded and the View Model instance is bound. Never repeated on re-render; under reduced motion or static art the drawing pops instead. Level-up and new-stage celebrations are not wired to it (the celebration overlay shows the pet in `mood` `2`) |
 | `tap` (trigger) | the user tapped the pet: a small reaction (bounce, blink) |
 
 Stage names shown in the app (not in the file): Spark, Rookie, Lifter, Titan (Spanish: Chispa, Novato, Forzudo,
