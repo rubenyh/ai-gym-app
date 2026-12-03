@@ -524,7 +524,7 @@ Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowe
 | Hevy-dense logger with instant set completion | `7aad704`, `73aab04`, `c2ffea5` |
 | Workout summary with confirmed celebrations | `fdd5a77`, `752b2a3` |
 
-Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, taken at `c8a028a`; the docs commits of this round follow):
+Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, extended through `142bc8f`; the docs commits of this round follow):
 
 | Commit | Subject |
 | --- | --- |
@@ -551,8 +551,16 @@ Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, taken 
 | `f6175b1` | feat(characters): fire summary pet celebrate, size Home coach 64, align CHARACTERS.md with wiring |
 | `7d9ec3e` | chore(app): remove unused Meter and logger i18n keys |
 | `c8a028a` | fix(progress): silence set-state-in-effect lint for the summary celebrate signal |
+| `eab45da` | docs(agents): list src/design and src/i18n, sync e2e is 11 tests |
+| `a6435d9` | docs(decisions): D-36 web animation presets, compact set row, content width cap |
+| `921139a` | docs(plan): UI identity slice results, commits and test counts |
+| `b156b7c` | docs(plan): point the Task 1-12 commit table at the rewritten history |
+| `0ec4088` | fix(characters): fire a celebrate raised while the native .riv is still loading |
+| `372fe44` | docs(characters): coach celebrating mood is used by the celebration overlay |
+| `9126ec3` | fix(workouts): keep the set table Previous header whole at 380-390 px |
+| `142bc8f` | fix(workouts): drop Resume under the session bar label when the row is too narrow |
 
-Frontend checks at `c8a028a`: `npm test` 38 suites passed, 1 skipped; 325 tests passed, 11 skipped. Typecheck 0 errors; lint clean. Method: `npx jest --runTestsByPath <all test files>` and typed-route regeneration before `tsc`, because under Node 24.19 with the repo inside OneDrive, Node reports OneDrive cloud files as symlinks, so jest pattern discovery finds "No tests found" and expo typed-route generation emits no routes (a local environment quirk, not a repo change; the AGENTS.md command statuses are unchanged).
+Frontend checks at `142bc8f`, via `npx jest --runTestsByPath <all test files>`: 38 suites passed, 1 skipped; 330 tests passed, 11 skipped. Typecheck 0 errors after regenerating typed routes first; lint exit 0. Plain `npm test` on this machine currently discovers only 5 suites / 80 tests, and plain `npm run typecheck` reports 49 typed-route errors (TS2322/TS2345). Both come from the same Node 24.19 + OneDrive issue: Node reports OneDrive cloud files as symlinks, so jest pattern discovery misses tests and expo typed-route generation emits no routes. They are local environment quirks, not repo defects; the AGENTS.md command statuses are unchanged.
 
 Backend suites at `02dfa53` (backend untouched since), run by the controller: `bash scripts/supabase-ready.sh` ok; `supabase test db` Files=13 Tests=248 PASS; `npm run test:integration` 11/11; coach `pytest` 51 passed (local env); `node --test supabase/tests/api/*.test.mjs` 21/21 twice (one run right after `db reset` was 15/21 on duplicate handles, so it is flaky right after a reset); `supabase db lint --local --level warning` no errors.
 
@@ -561,7 +569,14 @@ Task 14 results (Playwright MCP on `npx expo start --web --port 8081` plus the l
 - Run 3 (`4b1a4b9`): full flow sign-up, onboarding, Home, 2 sets (Enter completes), finish, summary, 4 confirmed overlays, Continue, no replay on reload; light, dark, es-MX and reduced motion. Six bugs found (rail laid out as a row; web entering left `position: absolute`; 200 % zoom overflow of the tab bar and set row; progress-ring transform-origin DOM warning; volume unit wrap; coach stripe clip id collision), fixed in `d5fc697..2d1be8e`.
 - Run 4 (`2d1be8e`): 8/8 re-checks pass; regression sweep light and es-MX pass; no console errors.
 - Viewports 390x844, 820x1180, 1440x900. Earlier blockers were fixed in `ab62ee6` and `4b1a4b9`.
-- Closing-round Playwright pass: pending.
+- Closing-round browser pass (`142bc8f`):
+  - Setup: Playwright MCP against `npx expo start --web --port 8081` and the local stack, locale es-MX, a fresh account per config. Under Node 24.19 with the repo in OneDrive, Metro's file crawler also sees no files (web bundle 404 "Unable to resolve ./node_modules/expo-router/entry"), so the pass used a local, uncommitted preload that re-types readdir Dirents via stat (`NODE_OPTIONS=--require ...`).
+  - Configs: 390x844 light, 390x844 dark, 1440x900 light, 1440x900 dark.
+  - Flow, every config: sign-up, onboarding (weekly goal 1), Home, free workout, Barbell Bench Press, 2 sets of 102.5 kg x 8 (Enter completes), finish, summary.
+  - Celebration: four overlays appeared chained in order in one Modal: level 2, badge "First weekly goal", badge "First workout", weekly goal met. A double tap (about 120 ms apart) on the first overlay dismissed only that one. "Done" (Listo) navigated to Home ("/"). No overlay replayed after Done or after a reload.
+  - Console: no errors in 3 of the 4 runs. The 390 light run logged two "401 Unauthorized" resource loads, not reproduced in the other runs.
+  - Layout: the logger "Anterior" header renders on one line at 390 px; at 380 px nothing overflows; "102.5" fits the weight input; at 195x422 (200 % zoom of 390) the Home active-session bar label takes 2 lines with "Reanudar" below it.
+  - Earlier pass, same session, at `921139a`: found the "Anterior" mid-word break and the session-bar mid-word break, fixed in `9126ec3` and `142bc8f`.
 
 Not run or not verifiable: native builds (O-13 Windows path length; O-06 iOS needs macOS or EAS), devices, VoiceOver/TalkBack, final Rive `.riv` files (not authored), live Gemini.
 
