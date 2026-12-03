@@ -42,7 +42,9 @@ export function ActiveSessionBar({ align = 'stretch' }: { align?: 'stretch' | 'e
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
+  // A positive base width makes `flexWrap` work: when label (140) + gap + Resume no longer fit (e.g. 200 % zoom),
+  // Resume drops to its own line and the label takes the full width (~2 lines, whole words). At 390 px both fit.
+  grow: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0 },
   action: { flexShrink: 0 },
   wrap: { position: 'absolute', left: Spacing.three, right: Spacing.three },
   wrapEnd: { left: undefined, width: 360, maxWidth: '100%' },

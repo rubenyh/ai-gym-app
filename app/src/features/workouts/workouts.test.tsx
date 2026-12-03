@@ -455,6 +455,29 @@ describe('ActiveSessionBar', () => {
     expect(wraps(label.parent)).toBe(true);
   });
 
+  // Measured on web in Nunito Bold 14: "Reanudar" 62.5 px, "Entrenamiento" 95.7 px. Bar content width is the
+  // window minus the bar's side insets (2 × 16), card padding (2 × 16) and border (2 × 2).
+  it('drops Reanudar under the label at 200 % zoom (195 px) and keeps one row at 390 px', async () => {
+    mockLocale = 'es-MX';
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    const label = StyleSheet.flatten(screen.getByText('Entrenamiento en curso · Push day').props.style);
+    const resume = StyleSheet.flatten(screen.getByText('Reanudar').props.style);
+    type Node = ReturnType<typeof screen.getByText> | null;
+    const wrapping = (node: Node): Node => (node == null || StyleSheet.flatten(node.props.style)?.flexWrap === 'wrap' ? node : wrapping(node.parent));
+    const bar = StyleSheet.flatten(wrapping(screen.getByText('Reanudar'))?.props.style);
+    const content = (window: number) => window - 32 - 32 - 4;
+    // flexWrap only moves Reanudar to its own line if the label claims a positive base width.
+    expect(label.flexBasis).toBeGreaterThan(0);
+    expect(label.flexGrow).toBe(1);
+    expect(resume.flexShrink).toBe(0);
+    const oneRow = label.flexBasis + bar.gap + 62.5;
+    expect(oneRow).toBeLessThanOrEqual(content(390));
+    expect(oneRow).toBeGreaterThan(content(195));
+    // On its own line the label is wide enough for its longest word.
+    expect(content(195)).toBeGreaterThan(95.7);
+  });
+
   it('is translated under es-MX', async () => {
     mockLocale = 'es-MX';
     mockState.active = makeSession();
