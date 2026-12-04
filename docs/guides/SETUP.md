@@ -53,6 +53,26 @@ npx expo start                      # serves JS to an installed development buil
 
 Add dependencies with `npx expo install <package>`. Device smoke flows: [app/maestro/README.md](../../app/maestro/README.md).
 
+### Install on a fresh clone (Windows)
+
+`npm ci` tries to compile better-sqlite3 13.2.0 (test-only dev dependency): the lockfile does not keep the
+package's `gypfile: false`, so npm adds the default `node-gyp rebuild`, which fails on Windows without the Visual
+Studio C++ toolset. Install with `npm ci --ignore-scripts` instead; better-sqlite3, esbuild and @parcel/watcher use
+their bundled binaries. Check the SQLite binary loads:
+`node -e "const D=require('better-sqlite3');console.log(new D(':memory:').prepare('select sqlite_version() v').get().v)"`.
+Observed 2026-12-03 on a fresh clone at `fa10d8b` (Node 24.19.0, npm 11.17.0): `npm ci` failed in
+`node-gyp rebuild`; `npm ci --ignore-scripts` installed, the check printed `3.54.1`, then `npm run typecheck`
+(0 errors), `npm run lint` (clean) and `npm test` (38 suites passed, 1 skipped; 330 tests passed, 11 skipped)
+passed as-is. Same better-sqlite3 version on `main`; a proper fix is tracked separately.
+
+### Do not keep the repo inside OneDrive
+
+Node 24 reports OneDrive cloud files (reparse points) as symbolic links when it lists folders. Jest's test discovery,
+Expo's typed-route generation and Metro's file crawler then skip them. Observed 2026-12-02 in a OneDrive folder
+(Node 24.19.0): `npm test` found only 5 suites / 80 tests, `npm run typecheck` reported 49 typed-route errors
+(TS2322/TS2345), and the web bundle returned 404 (`Unable to resolve ./node_modules/expo-router/entry`). The same
+branch passes all of them in a folder outside OneDrive (above). Clone to a local path such as `C:/dev/`.
+
 ## 2b. Web (browser)
 
 The same app runs in a browser with the same screens, contracts and backend. Local training data and the outbox

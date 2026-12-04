@@ -53,7 +53,7 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 
 | Purpose | Command | Status |
 | --- | --- | --- |
-| Install | `npm install` | lockfile present |
+| Install | `npm ci --ignore-scripts` (fresh clone) or `npm install` | lockfile present. Fresh clone 2026-12-03 (Node 24.19.0, npm 11.17.0): plain `npm ci` fails compiling better-sqlite3 without the VS C++ toolset; `--ignore-scripts` uses bundled binaries, then typecheck/lint/test pass as-is ([SETUP.md](docs/guides/SETUP.md#install-on-a-fresh-clone-windows)). **Do not keep the repo in OneDrive**: Node 24 sees its files as symlinks, `npm test` finds only 5 suites and `npm run typecheck` fails ([SETUP.md](docs/guides/SETUP.md#do-not-keep-the-repo-inside-onedrive)) |
 | Add dependency | `npx expo install <package>` | required instead of `npm install <pkg>` for SDK-compatible versions |
 | Typecheck | `npm run typecheck` | passes. Runs `expo customize tsconfig.json` first to generate gitignored `expo-env.d.ts` and typed-route types, then `tsc --noEmit`. |
 | Lint | `npm run lint` | passes (ESLint 9 flat config, `eslint-config-expo`) |
