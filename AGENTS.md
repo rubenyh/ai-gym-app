@@ -32,6 +32,8 @@ app/                 Expo SDK 58 app (the only mobile app — never create a sec
   src/db/            per-account SQLite (Drizzle schema + migrations)
   src/services/      Supabase client, sync worker, coach client, query provider
   src/domain/        frozen shared contracts (docs/architecture/CONTRACTS.md)
+  src/design/        tokens, motion, haptics, contrast check
+  src/i18n/          es/en translations, device locale
   maestro/           device smoke flows (prepared, not executed)
   src/components/    shared UI and character wrappers
 supabase/            Supabase CLI project: config.toml, migrations/, tests/database (pgTAP), tests/api
@@ -51,7 +53,7 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 
 | Purpose | Command | Status |
 | --- | --- | --- |
-| Install | `npm install` | lockfile present |
+| Install | `npm ci --ignore-scripts` (fresh clone) or `npm install` | lockfile present. Fresh clone 2026-12-03 (Node 24.19.0, npm 11.17.0): plain `npm ci` fails compiling better-sqlite3 without the VS C++ toolset; `--ignore-scripts` uses bundled binaries, then typecheck/lint/test pass as-is ([SETUP.md](docs/guides/SETUP.md#install-on-a-fresh-clone-windows)). **Do not keep the repo in OneDrive**: Node 24 sees its files as symlinks, `npm test` finds only 5 suites and `npm run typecheck` fails ([SETUP.md](docs/guides/SETUP.md#do-not-keep-the-repo-inside-onedrive)) |
 | Add dependency | `npx expo install <package>` | required instead of `npm install <pkg>` for SDK-compatible versions |
 | Typecheck | `npm run typecheck` | passes. Runs `expo customize tsconfig.json` first to generate gitignored `expo-env.d.ts` and typed-route types, then `tsc --noEmit`. |
 | Lint | `npm run lint` | passes (ESLint 9 flat config, `eslint-config-expo`) |
@@ -72,7 +74,8 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 | DB types | `supabase gen types typescript --local --schema public > app/src/services/supabase/database.types.ts` | regenerate after each migration |
 | Local SQLite migrations | `npm run db:generate` (in `app/`) | Drizzle; regenerate after editing `app/src/db/schema.ts` |
 | Catalog import | `node scripts/import-exercises.mjs <clone-of-exercises-dataset>` (in `app/`) | writes `assets/catalog/exercises.v1.json` (metadata only, pinned SHA in ATTRIBUTION.md) |
-| Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 10 tests; real engine + repositories vs local stack; refuses non-local URLs |
+| Lottie build | `node scripts/build-lottie.mjs` (in `app/`) | writes `assets/lottie/*.json` from `src/design/tokens.ts` palette; run 2026-11-29, second run produces no diff |
+| Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 11 tests; real engine + repositories vs local stack; refuses non-local URLs |
 | Coach tests | `.venv/Scripts/python -m pytest -q` (in `services/coach-api/`, venv per [its README](services/coach-api/README.md)) | passes, 51 with local env exported (`set -a; eval "$(supabase status -o env)"; set +a`); without it the 5 integration tests skip. They use a scripted model and the local stack, no Gemini key |
 
 Full local setup (prerequisites, env files, stack, app, coach): [docs/guides/SETUP.md](docs/guides/SETUP.md).

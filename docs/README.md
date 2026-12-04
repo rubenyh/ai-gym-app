@@ -10,7 +10,7 @@ instructions: [`AGENTS.md`](../AGENTS.md).
 | Folder | Responsibility | Documents |
 | --- | --- | --- |
 | [`product/`](product/) | What to build and why (authoritative for scope) | [Product](product/PRODUCT.md) (authoritative), [Requirements](product/REQUIREMENTS.md), [Screens and flows](product/SCREENS_AND_FLOWS.md), [Progress and gamification rules](product/PROGRESS_AND_GAMIFICATION.md) |
-| [`architecture/`](architecture/) | How the system is built: stack, boundaries, protocols, contracts | [Architecture](architecture/ARCHITECTURE.md), [Data and sync](architecture/DATA_AND_SYNC.md), [Contracts](architecture/CONTRACTS.md), [AI coach](architecture/AI_COACH.md), [Coach graph diagram](architecture/COACH_GRAPH.md) |
+| [`architecture/`](architecture/) | How the system is built: stack, boundaries, protocols, contracts | [Architecture](architecture/ARCHITECTURE.md), [Data and sync](architecture/DATA_AND_SYNC.md), [Contracts](architecture/CONTRACTS.md), [AI coach](architecture/AI_COACH.md), [Coach graph diagram](architecture/COACH_GRAPH.md), [Characters (Rive contract)](architecture/CHARACTERS.md) |
 | [`database/`](database/) | Implemented schema reference | [Data dictionary](database/DATA-DICTIONARY.md), [DB diagram](database/DB-DIAGRAM.md) |
 | [`planning/`](planning/) | Sequence, status, evidence, decisions | [Delivery plan](planning/DELIVERY_PLAN.md), [Implementation plan and status](planning/IMPLEMENTATION_PLAN.md), [Decisions](planning/DECISIONS.md), [Traceability](planning/TRACEABILITY.md) |
 | [`guides/`](guides/) | How to run and work on it | [Local setup (native + web)](guides/SETUP.md), [Claude setup prompt](guides/CLAUDE_SETUP_PROMPT.md) |

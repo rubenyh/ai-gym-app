@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 
 import type { SessionDoc } from '@/domain/contracts';
 import type { Repositories, RestTimer } from '@/domain/repositories';
 import { GRAMS_PER_LB } from '@/domain/units';
+import { haptic } from '@/design/haptics';
 
 import { deletePost, findPostsForSession } from '@/features/community/api';
 import { router } from 'expo-router';
@@ -12,6 +13,8 @@ import { ActiveSessionBar } from './active-session-bar';
 import { REPS_REQUIRED } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
+import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
+import { SummaryScreen } from './summary-screen';
 import { WorkoutsHome } from './workouts-home';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
@@ -70,6 +73,7 @@ const mockRepos = {
     previousResults: jest.fn(() => null),
     setCompleted: jest.fn(),
     updateSet: jest.fn(),
+    finish: jest.fn(),
     startEmpty: jest.fn(),
     startFromRoutine: jest.fn(),
     startRestTimer: jest.fn(),
@@ -77,7 +81,7 @@ const mockRepos = {
     delete: jest.fn(),
   },
   programs: { active: jest.fn(() => null), list: jest.fn(() => []) },
-  routines: { list: jest.fn(() => []) },
+  routines: { list: jest.fn(() => []), createFromSession: jest.fn() },
   catalog: { search: jest.fn(() => []), muscles: jest.fn(() => []), equipment: jest.fn(() => []) },
 };
 
@@ -89,13 +93,27 @@ jest.mock('@/features/account/account-provider', () => ({
   useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit } } } }),
 }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
-jest.mock('@/features/progress/summary-rewards', () => ({ SummaryRewards: () => null }));
+jest.mock('@/features/progress/summary-rewards', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return { SummaryRewards: () => <View testID="summary-rewards" /> };
+});
+let mockLocale = 'en-US';
+jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
+jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
+
+function setWidth(width: number) {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setWidth(390);
+  mockLocale = 'en-US';
   Object.assign(mockState, { session: makeSession(), active: null, timer: null, unit: 'kg' });
 });
 
@@ -167,6 +185,234 @@ describe('SetRow commits', () => {
   });
 });
 
+describe('finishing the workout', () => {
+  it('fires a success haptic after the finish write, and not when the write fails', async () => {
+    mockState.session = makeSession({ reps: 8, completed: true });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    mockRepos.sessions.finish.mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    await fireEvent.press(screen.getByText('Finish workout'));
+    expect(haptic).not.toHaveBeenCalledWith('success');
+    await fireEvent.press(screen.getByText('Finish workout'));
+    expect(mockRepos.sessions.finish).toHaveBeenCalledTimes(2);
+    const successes = (haptic as jest.Mock).mock.calls.filter(([kind]) => kind === 'success');
+    expect(successes).toHaveLength(1);
+    const successOrder = (haptic as jest.Mock).mock.invocationCallOrder[(haptic as jest.Mock).mock.calls.findIndex(([kind]) => kind === 'success')];
+    expect(mockRepos.sessions.finish.mock.invocationCallOrder[1]).toBeLessThan(successOrder);
+    alert.mockRestore();
+  });
+});
+
+describe('set completion', () => {
+  it('complete_set_calls_toggle_before_haptic', async () => {
+    mockState.session = makeSession({ reps: 8 });
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(mockRepos.sessions.setCompleted).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith('select');
+    expect(mockRepos.sessions.setCompleted.mock.invocationCallOrder[0]).toBeLessThan(
+      (haptic as jest.Mock).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('double_tap_complete_one_toggle', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    await render(
+      <SetRow
+        set={set}
+        index={0}
+        unit="kg"
+        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }}
+      />,
+    );
+    const check = screen.getByLabelText('Complete set 1');
+    await fireEvent.press(check);
+    await fireEvent.press(check);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledWith(true);
+  });
+
+  it('allows un-completing after the completion lands', async () => {
+    const done = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
+    const open = { ...done, completed: false };
+    const onToggle = jest.fn();
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const view = await render(<SetRow set={open} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    await view.rerender(<SetRow set={done} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent.press(screen.getByLabelText('Set 1 completed. Mark not completed'));
+    expect(onToggle.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('keeps weight before reps before the check in focus order', async () => {
+    mockState.session = makeSession({ reps: 8 });
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels.indexOf('Set 1 Weight (kg)')).toBeLessThan(labels.indexOf('Set 1 reps'));
+    expect(labels.indexOf('Set 1 reps')).toBeLessThan(labels.indexOf('Complete set 1'));
+  });
+
+  it('completes the set on Enter in the reps field on web only', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const native = await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onToggle).not.toHaveBeenCalled();
+    await native.unmount();
+
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onToggle).toHaveBeenCalledWith(true);
+    jest.restoreAllMocks();
+  });
+
+  it('removes a set only after confirming, and not when cancelled', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const onRemove = jest.fn();
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove }} />,
+    );
+    await fireEvent.press(screen.getByLabelText('Remove set 1'));
+    expect(onRemove).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2]!;
+    buttons.find((b) => b.style === 'cancel')!.onPress?.();
+    expect(onRemove).not.toHaveBeenCalled();
+    buttons.find((b) => b.style === 'destructive')!.onPress?.();
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+  });
+
+  it('retries after a failed write and gives no haptic for it', async () => {
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const onToggle = jest.fn().mockReturnValueOnce(false);
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+    );
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(haptic).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(haptic).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter in reps on web commits instead of un-completing a completed set', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const set = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
+    const onToggle = jest.fn();
+    const onCommitReps = jest.fn();
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Set 1 reps'), '9');
+    await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
+    expect(onCommitReps).toHaveBeenCalledWith(9);
+    expect(onToggle).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
+  it('caps font scaling on the fixed-width columns', async () => {
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() }} />,
+    );
+    expect(screen.getByLabelText('Set 1 reps').props.maxFontSizeMultiplier).toBe(1.4);
+    expect(screen.getByLabelText('Set 1 Weight (kg)').props.maxFontSizeMultiplier).toBe(1.4);
+  });
+
+  it('wraps long exercise names instead of truncating them', async () => {
+    mockState.session = makeSession();
+    mockState.session.exercises[0].exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    const title = screen.getByText('Dumbbell Incline Alternating Hammer Curl With Supination');
+    expect(title.props.numberOfLines).toBeUndefined();
+  });
+});
+
+describe('SetRow at 200 % zoom (195 px)', () => {
+  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() });
+
+  it('keeps the one-line row at 390 px', async () => {
+    const set = makeSession().exercises[0].sets[0];
+    await render(<SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />);
+    expect(screen.getByText('8 × 60 kg')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexBasis).toBe(64);
+  });
+
+  // "Previous" is 54.7 px and "Anterior" 52.7 px in Nunito SemiBold 14 (measured on web); a narrower column broke
+  // the header mid-word ("Anterio" / "r") at 390 px.
+  it.each([
+    ['en-US', 'Previous'],
+    ['es-MX', 'Anterior'],
+  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word) => {
+    mockLocale = locale;
+    setWidth(COMPACT_SET_ROW_WIDTH);
+    await render(<SetHeader unit="kg" />);
+    const header = screen.getByText(word);
+    expect(header.props.numberOfLines).toBe(1);
+    const previous = StyleSheet.flatten(header.props.style);
+    expect(previous.minWidth).toBeGreaterThanOrEqual(58);
+    // Narrowest one-line row: window minus screen padding (2 × 24), card padding (2 × 16) and card border (2 × 2).
+    const row = COMPACT_SET_ROW_WIDTH - 48 - 32 - 4;
+    const index = StyleSheet.flatten(screen.getByText('#').props.style).width;
+    const col = StyleSheet.flatten(screen.getByText('kg').props.style).minWidth;
+    const buttons = 44 + 4 + 44;
+    expect(index + previous.minWidth + 2 * col + buttons + 4 * 4).toBeLessThanOrEqual(row);
+  });
+
+  it('wraps the controls, moves previous above them and drops the column header', async () => {
+    setWidth(195);
+    const set = makeSession().exercises[0].sets[0];
+    await render(
+      <>
+        <SetHeader unit="kg" />
+        <SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />
+      </>,
+    );
+    // The header's columns no longer line up with wrapped controls; each field has its own visible label.
+    expect(screen.queryByText('#')).toBeNull();
+    expect(screen.getByText('Previous: 8 × 60 kg')).toBeTruthy();
+    // Visible labels, hidden from assistive tech (the inputs carry the full accessible names).
+    expect(screen.getByText('kg', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Reps', { includeHiddenElements: true })).toBeTruthy();
+    const controls = screen.getByTestId('set-controls');
+    expect(StyleSheet.flatten(controls.props.style).flexWrap).toBe('wrap');
+    // No fixed 64 px input columns: the inputs take the wrapped line's width.
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).width).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 Weight (kg)').props.style).width).toBeUndefined();
+  });
+
+  it('keeps weight → reps → complete order and 44×44 targets', async () => {
+    setWidth(195);
+    const set = makeSession({ reps: 8 }).exercises[0].sets[0];
+    const h = handlers();
+    await render(<SetRow set={set} index={0} unit="kg" handlers={h} />);
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1|Remove set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1', 'Remove set 1']);
+    for (const name of ['Complete set 1', 'Remove set 1']) {
+      const style = StyleSheet.flatten(screen.getByLabelText(name).props.style);
+      expect(style.width).toBeGreaterThanOrEqual(44);
+      expect(style.height).toBeGreaterThanOrEqual(44);
+    }
+    await fireEvent.press(screen.getByLabelText('Complete set 1'));
+    expect(h.onToggle).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('LoggerScreen Spanish', () => {
+  it('reads Terminar entrenamiento under es', async () => {
+    mockLocale = 'es-MX';
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    expect(screen.getByText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByLabelText('Completar serie 1')).toBeTruthy();
+  });
+});
+
 describe('LoggerScreen performance', () => {
   it('does not re-query previous results on clock ticks or set writes', async () => {
     jest.useFakeTimers({ now: T0 });
@@ -195,6 +441,128 @@ describe('ActiveSessionBar', () => {
     await render(<ActiveSessionBar />);
     await fireEvent.press(screen.getByLabelText('Resume active workout Push day'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/training/session/[id]', params: { id: SESSION_ID } });
+  });
+
+  it('never truncates the label or the Resume action, so both wrap at 200 % zoom', async () => {
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    const label = screen.getByText('Workout in progress · Push day');
+    const resume = screen.getByText('Resume');
+    expect(label.props.numberOfLines).toBeUndefined();
+    expect(resume.props.numberOfLines).toBeUndefined();
+    const wraps = (node: typeof label.parent): boolean =>
+      node != null && (StyleSheet.flatten(node.props.style)?.flexWrap === 'wrap' || wraps(node.parent));
+    expect(wraps(label.parent)).toBe(true);
+  });
+
+  // Measured on web in Nunito Bold 14: "Reanudar" 62.5 px, "Entrenamiento" 95.7 px. Bar content width is the
+  // window minus the bar's side insets (2 × 16), card padding (2 × 16) and border (2 × 2).
+  it('drops Reanudar under the label at 200 % zoom (195 px) and keeps one row at 390 px', async () => {
+    mockLocale = 'es-MX';
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    const label = StyleSheet.flatten(screen.getByText('Entrenamiento en curso · Push day').props.style);
+    const resume = StyleSheet.flatten(screen.getByText('Reanudar').props.style);
+    type Node = ReturnType<typeof screen.getByText> | null;
+    const wrapping = (node: Node): Node => (node == null || StyleSheet.flatten(node.props.style)?.flexWrap === 'wrap' ? node : wrapping(node.parent));
+    const bar = StyleSheet.flatten(wrapping(screen.getByText('Reanudar'))?.props.style);
+    const content = (window: number) => window - 32 - 32 - 4;
+    // flexWrap only moves Reanudar to its own line if the label claims a positive base width.
+    expect(label.flexBasis).toBeGreaterThan(0);
+    expect(label.flexGrow).toBe(1);
+    expect(resume.flexShrink).toBe(0);
+    const oneRow = label.flexBasis + bar.gap + 62.5;
+    expect(oneRow).toBeLessThanOrEqual(content(390));
+    expect(oneRow).toBeGreaterThan(content(195));
+    // On its own line the label is wide enough for its longest word.
+    expect(content(195)).toBeGreaterThan(95.7);
+  });
+
+  it('is translated under es-MX', async () => {
+    mockLocale = 'es-MX';
+    mockState.active = makeSession();
+    await render(<ActiveSessionBar />);
+    expect(screen.getByText('Entrenamiento en curso · Push day')).toBeTruthy();
+    expect(screen.getByText('Reanudar')).toBeTruthy();
+    expect(screen.getByLabelText('Reanudar el entrenamiento activo Push day')).toBeTruthy();
+  });
+});
+
+function finishedSession(name = 'Push day'): SessionDoc {
+  const doc = makeSession({ reps: 8, loadGrams: 60_000, completed: true, completedAt: new Date(T0 + 30 * 60_000).toISOString() });
+  return { ...doc, name, status: 'completed', completedAt: new Date(T0 + 45 * 60_000).toISOString(), localDate: '2026-11-25' };
+}
+
+describe('SummaryScreen', () => {
+  it('lists completed exercises and sets in the user unit, skipping uncompleted sets, names wrapping in full', async () => {
+    const doc = finishedSession();
+    const exercise = doc.exercises[0];
+    exercise.exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
+    exercise.sets.push({ ...exercise.sets[0], id: '44444444-4444-4444-8444-444444444444', position: 1, completed: false, completedAt: null, reps: 3 });
+    mockState.session = doc;
+    mockState.unit = 'lb';
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    const name = screen.getByRole('header', { name: exercise.exerciseName });
+    expect(name.props.numberOfLines).toBeUndefined();
+    expect(screen.getByText(/^Set 1: 8 reps × \d+(\.\d+)? lb$/)).toBeTruthy();
+    expect(screen.queryByText(/^Set 2:/)).toBeNull();
+  });
+
+
+  it('reads header, stat tiles, rewards, then Done before the secondary actions', async () => {
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByRole('header', { name: 'Push day' })).toBeTruthy();
+    expect(screen.getByText('Duration')).toBeTruthy();
+    expect(screen.getByText('45:00')).toBeTruthy();
+    expect(screen.getByText('Volume')).toBeTruthy();
+    expect(screen.getByText('Sets')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Completed exercises' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Bench press' })).toBeTruthy();
+    expect(screen.getByText('Set 1: 8 reps × 60 kg')).toBeTruthy();
+    expect(screen.getByTestId('summary-rewards')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Done',
+      'Save as routine',
+      'Edit workout',
+      'Publish to community',
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(router.navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('translates the per-set line under es-MX', async () => {
+    mockLocale = 'es-MX';
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByText('Serie 1: 8 reps × 60 kg')).toBeTruthy();
+  });
+
+  it('shows the volume unit on its own line so it never breaks mid-word', async () => {
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByText('480')).toBeTruthy();
+    expect(screen.getByText('kg·reps')).toBeTruthy();
+  });
+
+  it('wraps a long Spanish title and labels every action in Spanish', async () => {
+    mockLocale = 'es-MX';
+    const name = 'Entrenamiento de pierna completo con sentadilla frontal y peso muerto rumano';
+    mockState.session = finishedSession(name);
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getByRole('header', { name }).props.numberOfLines).toBeUndefined();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
+      'Listo',
+      'Guardar como rutina',
+      'Editar entrenamiento',
+      'Publicar en la comunidad',
+    ]);
+    expect(screen.getByText('Duración')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Ejercicios completados' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar como rutina' }));
+    expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
+    expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();
   });
 });
 

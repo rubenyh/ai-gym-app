@@ -3,15 +3,19 @@ import { useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { Button, TextField } from '@/components/form';
-import { Card, Row, Screen, SectionTitle, SmallButton } from '@/components/ui/layout';
+import { Card } from '@/components/ui';
+import { Row, Screen, SectionTitle, SmallButton } from '@/components/ui/layout';
 import { ThemedText } from '@/components/themed-text';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import type { PreviousResult, RestTimer } from '@/domain/repositories';
 import { formatWeight, type WeightUnit } from '@/domain/units';
+import { haptic } from '@/design/haptics';
+import { useTheme } from '@/hooks/use-theme';
 import { ExercisePicker } from '@/features/catalog/catalog-screen';
+import { useT, type Translate } from '@/i18n';
 
 import { confirmDestructive, errorMessage, formatClock, SyncBadge, useNow, useWeightUnit } from './common';
-import { SetRow } from './set-row';
+import { SetHeader, SetRow } from './set-row';
 
 const DEFAULT_REST_SECONDS = 90;
 
@@ -22,14 +26,13 @@ export function NotesField({ label, value, onCommit }: { label: string; value: s
   return <TextField label={label} value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} multiline maxLength={2000} />;
 }
 
-export function previousText(prev: PreviousResult | null, unit: WeightUnit): string | null {
-  if (!prev || prev.sets.length === 0) return null;
-  const sets = prev.sets.map((s) => {
-    const reps = s.reps ?? 0;
-    if (s.loadMode === 'bodyweight' || s.loadGrams === null) return `${reps} reps`;
-    return `${reps} × ${formatWeight(s.loadGrams, unit)}${s.loadMode === 'assisted' ? ' assist' : ''}`;
-  });
-  return `Last time: ${sets.join(', ')}`;
+/** Previous result for one set position ("8 × 60 kg"), or null when there is none. */
+export function previousSetText(prev: PreviousResult | null, setIndex: number, unit: WeightUnit, t: Translate): string | null {
+  const s = prev?.sets[setIndex];
+  if (!s) return null;
+  const reps = s.reps ?? 0;
+  if (s.loadMode === 'bodyweight' || s.loadGrams === null) return t('logger.targetReps', { reps });
+  return `${reps} × ${formatWeight(s.loadGrams, unit)}${s.loadMode === 'assisted' ? ` ${t('logger.assist')}` : ''}`;
 }
 
 /**
@@ -43,19 +46,29 @@ export function RestTimerBanner({ timer, onDismiss }: { timer: RestTimer; onDism
 
 /** Elapsed workout time; isolated ticker (see RestTimerBanner). */
 export function ElapsedClock({ startedAt }: { startedAt: string }) {
+  const t = useT();
   const text = formatClock(useNow() - Date.parse(startedAt));
-  return <ThemedText accessibilityLabel={`Elapsed ${text}`}>{text}</ThemedText>;
+  return (
+    <ThemedText type="number" accessibilityLabel={t('logger.elapsed', { time: text })}>
+      {text}
+    </ThemedText>
+  );
 }
 
 function RestCountdown({ endsAt, onDismiss }: { endsAt: string; onDismiss: () => void }) {
+  const t = useT();
+  const theme = useTheme();
   const remaining = Date.parse(endsAt) - useNow();
   return (
-    <Card>
+    <Card tone="brand">
       <Row>
-        <ThemedText type="smallBold" accessibilityRole="timer" style={{ flex: 1 }}>
-          {remaining > 0 ? `Rest ${formatClock(remaining)}` : 'Rest complete'}
+        <ThemedText
+          type="number"
+          accessibilityRole="timer"
+          style={{ flex: 1, minWidth: 140, fontSize: 32, lineHeight: 40, color: theme.onBrand }}>
+          {remaining > 0 ? t('logger.rest', { time: formatClock(remaining) }) : t('logger.restComplete')}
         </ThemedText>
-        <SmallButton label="Dismiss" accessibilityLabel="Dismiss rest timer" onPress={onDismiss} />
+        <SmallButton label={t('logger.dismiss')} accessibilityLabel={t('logger.dismissRest')} onPress={onDismiss} />
       </Row>
     </Card>
   );
@@ -63,6 +76,7 @@ function RestCountdown({ endsAt, onDismiss }: { endsAt: string; onDismiss: () =>
 
 /** Active workout logger (SESSION-02/03). Every change is one committed local write; nothing waits on network. */
 export function LoggerScreen({ sessionId }: { sessionId: string }) {
+  const t = useT();
   const repos = useRepositories();
   const unit = useWeightUnit();
   const [picking, setPicking] = useState(false);
@@ -76,26 +90,28 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
     [repos, exerciseKeys, sessionId],
   );
 
-  const run = (write: () => void) => {
+  const run = (write: () => void): boolean => {
     try {
       write();
+      return true;
     } catch (e) {
-      Alert.alert('Could not save', errorMessage(e));
+      Alert.alert(t('logger.couldNotSave'), errorMessage(e));
+      return false;
     }
   };
 
   if (!session) {
     return (
       <Screen>
-        <ThemedText>This workout no longer exists on this device.</ThemedText>
+        <ThemedText>{t('logger.gone')}</ThemedText>
       </Screen>
     );
   }
   if (session.status === 'completed') {
     return (
       <Screen>
-        <ThemedText>This workout is finished.</ThemedText>
-        <Button label="View summary" onPress={() => router.replace({ pathname: '/training/summary/[id]', params: { id: sessionId } })} />
+        <ThemedText>{t('logger.finished')}</ThemedText>
+        <Button label={t('logger.viewSummary')} onPress={() => router.replace({ pathname: '/training/summary/[id]', params: { id: sessionId } })} />
       </Screen>
     );
   }
@@ -103,16 +119,18 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
   function finish() {
     const hasCompleted = session!.exercises.some((e) => e.sets.some((s) => s.completed));
     if (!hasCompleted) {
-      Alert.alert('No completed sets', 'Complete at least one set to finish. An empty workout can only be discarded and earns no reward.', [
-        { text: 'Keep logging', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: () => run(() => (repos.sessions.discard(sessionId), router.back())) },
+      Alert.alert(t('logger.noCompletedTitle'), t('logger.noCompletedBody'), [
+        { text: t('logger.keepLogging'), style: 'cancel' },
+        { text: t('logger.discard'), style: 'destructive', onPress: () => run(() => (repos.sessions.discard(sessionId), router.back())) },
       ]);
       return;
     }
-    run(() => {
+    const finished = run(() => {
       repos.sessions.finish(sessionId);
       router.replace({ pathname: '/training/summary/[id]', params: { id: sessionId } });
     });
+    // Fire-and-forget, only after the write succeeded; the finish never waits on it.
+    if (finished) haptic('success');
   }
 
   const timerForThis = data.timer?.sessionId === sessionId ? data.timer : null;
@@ -129,46 +147,47 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
       </Row>
       <RestTimerBanner timer={timerForThis} onDismiss={() => run(() => repos.sessions.clearRestTimer())} />
 
-      {session.exercises.length === 0 ? <ThemedText themeColor="textSecondary">No exercises yet. Add one to start logging.</ThemedText> : null}
+      {session.exercises.length === 0 ? <ThemedText themeColor="textSecondary">{t('logger.noExercises')}</ThemedText> : null}
       {session.exercises.map((ex, i) => {
-        const prev = previousText(previous.get(ex.exerciseKey) ?? null, unit);
+        const prev = previous.get(ex.exerciseKey) ?? null;
         return (
           <Card key={ex.id}>
             <SectionTitle>{ex.exerciseName}</SectionTitle>
-            {prev ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                {prev}
-              </ThemedText>
-            ) : null}
             <Row>
               <SmallButton
-                label="Up"
-                accessibilityLabel={`Move ${ex.exerciseName} up`}
+                label={t('logger.up')}
+                accessibilityLabel={t('logger.moveUp', { name: ex.exerciseName })}
                 disabled={i === 0}
                 onPress={() => run(() => repos.sessions.moveExercise(sessionId, ex.id, i - 1))}
               />
               <SmallButton
-                label="Down"
-                accessibilityLabel={`Move ${ex.exerciseName} down`}
+                label={t('logger.down')}
+                accessibilityLabel={t('logger.moveDown', { name: ex.exerciseName })}
                 disabled={i === session.exercises.length - 1}
                 onPress={() => run(() => repos.sessions.moveExercise(sessionId, ex.id, i + 1))}
               />
               <SmallButton
-                label="Remove"
-                accessibilityLabel={`Remove ${ex.exerciseName}`}
+                label={t('logger.remove')}
+                accessibilityLabel={t('logger.removeExercise', { name: ex.exerciseName })}
                 onPress={() =>
-                  confirmDestructive('Remove exercise?', `${ex.exerciseName} and its sets will be removed from this workout.`, 'Remove', () =>
-                    run(() => repos.sessions.removeExercise(sessionId, ex.id)),
+                  confirmDestructive(
+                    t('logger.removeExerciseTitle'),
+                    t('logger.removeExerciseBody', { name: ex.exerciseName }),
+                    t('logger.remove'),
+                    () => run(() => repos.sessions.removeExercise(sessionId, ex.id)),
+                    t('logger.cancel'),
                   )
                 }
               />
             </Row>
+            {ex.sets.length > 0 ? <SetHeader unit={unit} /> : null}
             {ex.sets.map((s, j) => (
               <SetRow
                 key={s.id}
                 set={s}
                 index={j}
                 unit={unit}
+                previous={previousSetText(prev, j, unit, t)}
                 handlers={{
                   onCommitReps: (reps) => run(() => repos.sessions.updateSet(sessionId, s.id, { reps })),
                   onCommitLoad: (loadGrams) => run(() => repos.sessions.updateSet(sessionId, s.id, { loadGrams })),
@@ -187,19 +206,19 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
             ))}
             <Row>
               <SmallButton
-                label="Add set"
-                accessibilityLabel={`Add set to ${ex.exerciseName}`}
+                label={t('logger.addSet')}
+                accessibilityLabel={t('logger.addSetTo', { name: ex.exerciseName })}
                 onPress={() => run(() => repos.sessions.addSet(sessionId, ex.id))}
               />
               <SmallButton
-                label={`Rest ${ex.restSeconds ?? DEFAULT_REST_SECONDS}s`}
-                accessibilityLabel={`Start ${ex.restSeconds ?? DEFAULT_REST_SECONDS} second rest timer`}
+                label={t('logger.restButton', { seconds: ex.restSeconds ?? DEFAULT_REST_SECONDS })}
+                accessibilityLabel={t('logger.startRest', { seconds: ex.restSeconds ?? DEFAULT_REST_SECONDS })}
                 onPress={() => run(() => repos.sessions.startRestTimer(sessionId, ex.restSeconds ?? DEFAULT_REST_SECONDS))}
               />
             </Row>
             <NotesField
               key={ex.notes}
-              label={`${ex.exerciseName} notes`}
+              label={t('logger.exerciseNotes', { name: ex.exerciseName })}
               value={ex.notes}
               onCommit={(notes) => run(() => repos.sessions.setExerciseNotes(sessionId, ex.id, notes))}
             />
@@ -207,20 +226,25 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
         );
       })}
 
-      <SmallButton label="Add exercise" onPress={() => setPicking(true)} />
+      <SmallButton label={t('logger.addExercise')} onPress={() => setPicking(true)} />
       <ExercisePicker visible={picking} onClose={() => setPicking(false)} onSelect={(e) => run(() => repos.sessions.addExercise(sessionId, e.key))} />
-      <NotesField key={session.notes} label="Workout notes" value={session.notes} onCommit={(notes) => run(() => repos.sessions.setNotes(sessionId, notes))} />
+      <NotesField key={session.notes} label={t('logger.workoutNotes')} value={session.notes} onCommit={(notes) => run(() => repos.sessions.setNotes(sessionId, notes))} />
 
-      <Button label="Finish workout" onPress={finish} />
+      <Button label={t('logger.finish')} onPress={finish} />
       <Button
-        label="Discard workout"
+        label={t('logger.discardWorkout')}
         variant="secondary"
         onPress={() =>
-          confirmDestructive('Discard workout?', 'All sets logged in this workout will be deleted.', 'Discard', () =>
-            run(() => {
-              repos.sessions.discard(sessionId);
-              router.back();
-            }),
+          confirmDestructive(
+            t('logger.discardTitle'),
+            t('logger.discardBody'),
+            t('logger.discard'),
+            () =>
+              run(() => {
+                repos.sessions.discard(sessionId);
+                router.back();
+              }),
+            t('logger.cancel'),
           )
         }
       />

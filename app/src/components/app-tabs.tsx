@@ -1,23 +1,25 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
 import { ActiveSessionBar } from '@/features/workouts/active-session-bar';
+import { useTheme } from '@/hooks/use-theme';
+import { useT } from '@/i18n';
 import { TABS } from '@/navigation/tabs';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const theme = useTheme();
+  const t = useT();
 
   return (
     <View style={styles.flex}>
       <NativeTabs
-        backgroundColor={colors.background}
-        indicatorColor={colors.backgroundElement}
-        labelStyle={{ selected: { color: colors.text } }}>
+        backgroundColor={theme.backgroundElement}
+        tintColor={theme.brand}
+        indicatorColor={theme.backgroundSelected}
+        labelStyle={{ selected: { color: theme.brand } }}>
         {TABS.map((tab) => (
           <NativeTabs.Trigger key={tab.name} name={tab.name}>
-            <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Label>{t(tab.labelKey)}</NativeTabs.Trigger.Label>
             <NativeTabs.Trigger.Icon sf={tab.icon.ios} md={tab.icon.android} />
           </NativeTabs.Trigger>
         ))}

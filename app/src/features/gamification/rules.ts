@@ -1,6 +1,7 @@
 import type { RewardSummary, SessionDoc } from '@/domain/contracts';
 import rulesJson from '@/domain/reward-rules.v1.json';
 import { isQualifyingSession } from '@/features/progress/calc/history';
+import { isMessageKey, type Translate } from '@/i18n';
 
 /** Single source of reward numbers (D-03). UI never hardcodes XP, thresholds or stages. */
 export const rules = rulesJson;
@@ -53,18 +54,10 @@ export function progressionView(summary: RewardSummary | null, sessions: readonl
   return { totalXp, ...lv, pendingXp, pendingSessionIds, petStage: Math.max(unlocked, petStageForLevel(lv.level)), confirmed: summary !== null };
 }
 
-const BADGE_LABELS: Record<string, string> = {
-  first_workout: 'First workout',
-  workouts_10: '10 workouts',
-  workouts_25: '25 workouts',
-  workouts_50: '50 workouts',
-  workouts_100: '100 workouts',
-  first_weekly_goal: 'First weekly goal',
-  four_week_streak: 'Four-week streak',
-};
-
-export function badgeLabel(id: string): string {
-  return BADGE_LABELS[id] ?? id;
+/** Localized badge name (`badge.<id>`); a badge id without a message (newer server rules) shows the id. */
+export function badgeLabel(id: string, t: Translate): string {
+  const key = `badge.${id}`;
+  return isMessageKey(key) ? t(key) : id;
 }
 
 export function badgeDescription(b: BadgeRule): string {

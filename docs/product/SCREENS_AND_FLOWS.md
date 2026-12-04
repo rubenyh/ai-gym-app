@@ -49,4 +49,4 @@ Publication preview lists the allowed fields explicitly. A failed photo upload l
 
 Every network screen distinguishes loading, empty, error/retry, and offline. Every local mutation can expose pending/sync-failed status without treating the workout as unsaved. The app must not show infinite spinners when credentials expire. Charts explain insufficient data instead of inventing trends. Unauthorized/private/deleted posts show an unavailable state and purge inaccessible cached details on permission refresh.
 
-No specific colors, character art, or high-fidelity screen designs are selected yet. Essential controls remain usable with a placeholder character and reduced motion.
+The visual identity (palette, typography, characters, celebrations) is defined in the [UI identity design](../superpowers/specs/2026-11-29-ui-identity-design.md) (decision D-36) and the character contract in [CHARACTERS.md](../architecture/CHARACTERS.md); final character art and high-fidelity designs for unmigrated screens are still open (O-03). Essential controls remain usable with a placeholder character and reduced motion.

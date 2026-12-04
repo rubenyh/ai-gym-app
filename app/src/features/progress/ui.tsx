@@ -8,6 +8,7 @@ import { formatWeight, type WeightUnit } from '@/domain/units';
 
 import type { ExerciseTrend } from './calc/trends';
 
+/** English text of the i18n key `common.pending`; screens outside Home still render English-only copy. */
 export const PENDING_LABEL = 'Pending sync';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -26,21 +27,6 @@ export function Muted({ children, testID }: { children: ReactNode; testID?: stri
     <ThemedText type="small" themeColor="textSecondary" testID={testID}>
       {children}
     </ThemedText>
-  );
-}
-
-/** Static horizontal meter (no animation needed; reduced-motion safe). */
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max, now: Math.min(value, max) }}
-      style={styles.track}>
-      <View style={[styles.fill, { width: `${pct}%` }]} />
-    </View>
   );
 }
 
@@ -75,8 +61,6 @@ export function TrendChart({ trend, unit }: { trend: ExerciseTrend; unit: Weight
 
 const styles = StyleSheet.create({
   section: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  track: { height: 12, borderRadius: 6, backgroundColor: '#8884', overflow: 'hidden' },
-  fill: { height: 12, borderRadius: 6, backgroundColor: '#3FA34D' },
   chart: { gap: Spacing.two },
   barRow: { gap: Spacing.half },
   bar: { height: 8, borderRadius: 4, backgroundColor: '#2F6FED' },

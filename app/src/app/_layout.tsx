@@ -1,3 +1,10 @@
+import {
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+  Nunito_900Black,
+} from '@expo-google-fonts/nunito';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -6,12 +13,22 @@ import { useColorScheme } from 'react-native';
 import { AlertHost } from '@/components/alert-host';
 import { RepositoriesProvider } from '@/db/repositories-context';
 import { AccountProvider, useAccount } from '@/features/account/account-provider';
+import { useT } from '@/i18n';
 import { QueryProvider } from '@/services/query-provider';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [fontsLoaded, fontError] = useFonts({
+    Nunito_600SemiBold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+    Nunito_900Black,
+  });
+  // The splash stays up until the fonts settle; on a font error the app falls back to system fonts.
+  const fontsSettled = fontsLoaded || fontError != null;
+  if (!fontsSettled) return null;
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <QueryProvider>
@@ -28,6 +45,7 @@ export default function RootLayout() {
 
 /** Route guards: signed out → auth, signed in without profile → onboarding, otherwise the app. */
 function RootStack() {
+  const t = useT();
   const { state } = useAccount();
   const kind = state.kind;
 
@@ -52,7 +70,7 @@ function RootStack() {
   return (
     <Stack>
       <Stack.Protected redirectTo={home} guard={kind === 'ready'}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('tabs.home') }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         {/* Feature stacks; each directory owns its _layout.tsx (docs/planning/IMPLEMENTATION_PLAN.md execution DAG). */}
         <Stack.Screen name="training" options={{ headerShown: false }} />

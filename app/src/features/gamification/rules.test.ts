@@ -1,7 +1,9 @@
 import type { RewardSummary } from '@/domain/contracts';
 import { sessionFixture } from '@/domain/fixtures';
 
-import { levelForXp, petStageForLevel, progressionView, xpToReachLevel } from './rules';
+import { createTranslator } from '@/i18n';
+
+import { badgeLabel, levelForXp, petStageForLevel, progressionView, rules, xpToReachLevel } from './rules';
 
 const summary = (over: Partial<RewardSummary> = {}): RewardSummary => ({
   ruleVersion: 1,
@@ -52,5 +54,19 @@ describe('progressionView', () => {
     const v = progressionView(summary({ totalXp: 0, petStages: [{ stage: 2, unlockedAt: '2026-11-01T00:00:00Z' }] }), []);
     expect(v.level).toBe(1);
     expect(v.petStage).toBe(2);
+  });
+});
+
+describe('badgeLabel', () => {
+  it('names every configured badge in English and Spanish, and falls back to the id', () => {
+    const en = createTranslator('en');
+    const es = createTranslator('es');
+    for (const b of rules.badges) {
+      expect(badgeLabel(b.id, en)).not.toBe(b.id);
+      expect(badgeLabel(b.id, es)).not.toBe(b.id);
+    }
+    expect(badgeLabel('workouts_10', en)).toBe('10 workouts');
+    expect(badgeLabel('workouts_10', es)).toBe('10 entrenamientos');
+    expect(badgeLabel('future_badge', es)).toBe('future_badge');
   });
 });

@@ -289,5 +289,5 @@ erDiagram
 ```
 
 Only the M1 identity cache is drawn. The M2/M3 device tables (catalog, custom exercises, routines, programs,
-sessions with exercises/sets, body weight, rest timer, `outbox`, `sync_state`, `sync_conflicts`, `reward_cache`)
-are defined in `app/src/db/schema.ts`. The file itself is the account boundary, so no owner columns are needed.
+sessions with exercises/sets, body weight, rest timer, `outbox`, `sync_state`, `sync_conflicts`, `reward_cache`) and the
+local-only `celebrations_seen` (UI state, never synced, no outbox op) are defined in `app/src/db/schema.ts`. The file itself is the account boundary, so no owner columns are needed.
