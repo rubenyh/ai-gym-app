@@ -7,6 +7,7 @@ import { RiveCharacter } from '@/components/characters/rive-character';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { incrementProbe, readProbe, type ProbeValue } from './sqlite-probe';
 
@@ -143,11 +144,12 @@ const popIn = new Keyframe({
   .reduceMotion(ReduceMotion.System);
 
 function MotionProbe() {
+  const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const [run, setRun] = useState(0);
   return (
     <>
-      <Animated.View key={run} entering={popIn} style={styles.badge} testID="keyframe-badge">
+      <Animated.View key={run} entering={popIn} style={[styles.badge, { backgroundColor: theme.warm }]} testID="keyframe-badge">
         <ThemedText type="smallBold">XP</ThemedText>
       </Animated.View>
       <ThemedText type="small" themeColor="textSecondary" testID="motion-status">
@@ -169,7 +171,6 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#F5C542',
     alignItems: 'center',
     justifyContent: 'center',
   },

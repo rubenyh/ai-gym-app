@@ -19,13 +19,21 @@ describe.each(['light', 'dark'] as const)('palette %s', (scheme) => {
     ['textSecondary', 'backgroundElement'],
     ['onBrand', 'brand'],
     ['onWarm', 'warm'],
-    ['link', 'background'],
+    ['textMuted', 'background'],
+    ['textMuted', 'backgroundElement'],
+    ['text', 'warmSoft'],
+    ['onToast', 'toast'],
+    ['celebrationText', 'celebrationBackground'],
+    ['celebrationTextSecondary', 'celebrationBackground'],
+    ['celebrationKicker', 'celebrationBackground'],
+    ['text', 'brandSoft'],
+    ['text', 'brandSofter'],
     ['danger', 'backgroundElement'],
   ];
   const ui: [keyof typeof p, keyof typeof p][] = [
     ['brand', 'background'],
     ['brand', 'backgroundElement'],
-    ['success', 'backgroundElement'],
+    ['brand', 'track'],
     ['brandDeep', 'background'],
     // Unchecked set circle and logger inputs (input fill = background, inside a backgroundElement card).
     ['borderStrong', 'backgroundElement'],

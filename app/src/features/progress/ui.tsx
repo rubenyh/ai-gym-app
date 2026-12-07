@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { formatWeight, type WeightUnit } from '@/domain/units';
 
 import type { ExerciseTrend } from './calc/trends';
@@ -32,6 +33,7 @@ export function Muted({ children, testID }: { children: ReactNode; testID?: stri
 
 /** Per-session bars of actual results (top load, or reps for bodyweight) plus a text table. */
 export function TrendChart({ trend, unit }: { trend: ExerciseTrend; unit: WeightUnit }) {
+  const theme = useTheme();
   if (!trend.points.length) return <Muted>No completed sets for this exercise yet.</Muted>;
   const byLoad = trend.points.some((p) => p.topLoadGrams !== null);
   const value = (p: ExerciseTrend['points'][number]) => (byLoad ? (p.topLoadGrams ?? 0) : p.topReps);
@@ -46,7 +48,7 @@ export function TrendChart({ trend, unit }: { trend: ExerciseTrend; unit: Weight
         } (${p.sets.length} set${p.sets.length === 1 ? '' : 's'})`;
         return (
           <View key={p.sessionId} accessible accessibilityLabel={text} style={styles.barRow}>
-            <View style={[styles.bar, { width: `${Math.max(4, (value(p) / max) * 100)}%` }]} />
+            <View style={[styles.bar, { backgroundColor: theme.brand, width: `${Math.max(4, (value(p) / max) * 100)}%` }]} />
             <ThemedText type="small">{text}</ThemedText>
             <Muted>
               {p.sets.map((s) => (s.loadGrams !== null && s.loadMode === 'external' ? `${formatWeight(s.loadGrams, unit, false)}×${s.reps}` : `${s.reps}`)).join('  ')}
@@ -63,5 +65,5 @@ const styles = StyleSheet.create({
   section: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   chart: { gap: Spacing.two },
   barRow: { gap: Spacing.half },
-  bar: { height: 8, borderRadius: 4, backgroundColor: '#2F6FED' },
+  bar: { height: 8, borderRadius: 4 },
 });

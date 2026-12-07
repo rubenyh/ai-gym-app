@@ -231,8 +231,8 @@ export function SetRow({
           style={[
             styles.check,
             {
-              backgroundColor: set.completed ? theme.success : theme.backgroundElement,
-              borderColor: set.completed ? theme.successDeep : theme.borderStrong,
+              backgroundColor: set.completed ? theme.brand : theme.backgroundElement,
+              borderColor: set.completed ? theme.brandDeep : theme.borderStrong,
             },
           ]}>
           {set.completed ? (

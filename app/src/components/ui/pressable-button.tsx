@@ -63,7 +63,7 @@ export function PressableButton({
   const primary = variant === 'primary';
   const faceColor = primary ? theme.brand : ghost ? 'transparent' : theme.backgroundElement;
   const ledgeColor = primary ? theme.brandDeep : theme.border;
-  const textColor = primary ? theme.onBrand : ghost ? theme.link : theme.text;
+  const textColor = primary ? theme.onBrand : ghost ? theme.brand : theme.text;
 
   const handlePress = () => {
     if (inactive) return;
