@@ -72,6 +72,7 @@ function RootStack() {
       <Stack.Protected redirectTo={home} guard={kind === 'ready'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('tabs.home') }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="team" options={{ title: t('team.title') }} />
         {/* Feature stacks; each directory owns its _layout.tsx (docs/planning/IMPLEMENTATION_PLAN.md execution DAG). */}
         <Stack.Screen name="training" options={{ headerShown: false }} />
         <Stack.Screen name="insights" options={{ headerShown: false }} />

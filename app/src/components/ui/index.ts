@@ -5,3 +5,4 @@ export { PressableButton, type PressableButtonProps } from './pressable-button';
 export { ProgressRing } from './progress-ring';
 export { StatTile } from './stat-tile';
 export { XpBar } from './xp-bar';
+export { SegmentedControl } from './segmented-control';

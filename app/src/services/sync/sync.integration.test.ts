@@ -297,14 +297,14 @@ function faulty(rpc: SyncRpc): Faulty {
     expect(rev).toBeGreaterThanOrEqual(1);
 
     d.rpc.offline = true;
-    d.repos.accountSettings.save({ displayName: 'Bea Offline', visibility: 'public', weightUnit: 'lb', lengthUnit: 'cm', timezone: 'UTC', targetDays: 5 });
+    d.repos.accountSettings.save({ displayName: 'Bea Offline', visibility: 'public', weightUnit: 'lb', lengthUnit: 'cm', timezone: 'UTC', targetDays: 5, coachWho: 1, petWho: 2 });
     await d.engine.syncNow();
     expect(d.repos.accountSettings.get()).toMatchObject({ visibility: 'public', pendingOps: 1, serverRevision: rev });
     expect(await serverRow('profiles', userIds[1])).toMatchObject({ visibility: 'private', display_name: 'Bea' });
 
     d.rpc.offline = false;
     await d.engine.syncNow();
-    expect(await serverRow('profiles', userIds[1])).toMatchObject({ visibility: 'public', display_name: 'Bea Offline' });
+    expect(await serverRow('profiles', userIds[1])).toMatchObject({ visibility: 'public', display_name: 'Bea Offline', coach_who: 1, pet_who: 2 });
     const { data: goals } = await admin.from('weekly_goals').select('effective_week, target_days').eq('owner_id', userIds[1]).order('effective_week');
     expect(goals!.map((g) => g.target_days)).toEqual([3, 5]);
     expect(goals![1].effective_week > goals![0].effective_week).toBe(true);
