@@ -160,6 +160,10 @@ export const en = {
   'team.pet.0.line': "Grows with you: from pebble to atlas stone, with moss that blooms.",
   'team.pet.1.line': "Earns a ribbon, a bandana and a medal as you hit your weeks.",
   'team.pet.2.line': "From seed to flower. It never wilts, even when you miss a day.",
+  'rail.team': "{pet}, level {level}. Coach: {coach}. Change your team",
+  'rail.petLevel': "{pet} · Level {level}",
+  'rail.coachChange': "Coach: {coach} · Change",
+  'rail.settings': "{name} · Settings",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

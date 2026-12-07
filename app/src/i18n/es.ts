@@ -159,4 +159,8 @@ export const es: Record<MessageKey, Message> = {
   'team.pet.0.line': "Crece contigo: de guijarro a piedra de atlas, con musgo que florece.",
   'team.pet.1.line': "Gana cinta, paliacate y medalla mientras cumples tus semanas.",
   'team.pet.2.line': "De semilla a flor. Nunca se marchita, aunque faltes.",
+  'rail.team': "{pet}, nivel {level}. Coach: {coach}. Cambiar tu equipo",
+  'rail.petLevel': "{pet} · Nivel {level}",
+  'rail.coachChange': "Coach: {coach} · Cambiar",
+  'rail.settings': "{name} · Ajustes",
 };

@@ -6,3 +6,4 @@ export { ProgressRing } from './progress-ring';
 export { StatTile } from './stat-tile';
 export { XpBar } from './xp-bar';
 export { SegmentedControl } from './segmented-control';
+export { Icon, type IconName } from './icon';

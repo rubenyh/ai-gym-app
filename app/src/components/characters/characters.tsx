@@ -60,7 +60,7 @@ function Character({ kind, label, values, celebrateSignal, forceStatic, size, ar
         accessibilityRole="image"
         accessibilityLabel={label}
         style={frame}>
-        <Image source={art} style={frame} contentFit="contain" accessible={false} />
+        <Image source={art} style={frame} contentFit="contain" />
       </Animated.View>
     );
   }
