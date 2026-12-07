@@ -456,4 +456,5 @@ export const es: Record<MessageKey, Message> = {
   'logger.setsDoneLabel': "Series hechas",
   'logger.keyEnter': "Enter en reps completa la serie",
   'logger.keyTab': "Tab pasa entre peso y reps",
+  'home.streakUnit': { one: "semana", other: "semanas" },
 };

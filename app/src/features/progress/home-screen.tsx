@@ -152,7 +152,7 @@ export function HomeScreen() {
             <View style={[styles.tile, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               {thisWeek ? (
                 <ProgressRing
-                  size={48}
+                  size={44}
                   value={thisWeek.days}
                   max={thisWeek.targetDays}
                   label={t('home.weekRing', { days: thisWeek.days, target: thisWeek.targetDays })}
@@ -169,11 +169,13 @@ export function HomeScreen() {
             </View>
             <View style={[styles.tile, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               <View style={[styles.tileIcon, { backgroundColor: theme.brandSoft }]}>
-                <Icon name="calendar" size={26} color={theme.brand} />
+                <Icon name="calendar" size={22} color={theme.brand} />
               </View>
               <View style={styles.shrink}>
-                <ThemedText style={styles.tileValue} testID="streak">
-                  {t('home.streakWeeks', { count: streak })}
+                {/* Number large, unit small: "semanas" must wrap whole, never split, in a 390 pt two-tile row. */}
+                <ThemedText style={styles.tileValue} testID="streak" accessibilityLabel={t('home.streakWeeks', { count: streak })}>
+                  {streak}
+                  <ThemedText style={styles.tileUnit}> {t('home.streakUnit', { count: streak })}</ThemedText>
                 </ThemedText>
                 <ThemedText style={[styles.tileLabel, { color: theme.textSecondary }]}>{t('home.streakLabel')}</ThemedText>
               </View>
@@ -355,10 +357,11 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, lineHeight: 18 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   // 48 px art and 12 px padding leave room for "semanas" on one line in a 390 pt two-column row.
-  tile: { flexGrow: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 20, borderWidth },
-  tileIcon: { width: 48, height: 48, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  tile: { flexGrow: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 20, borderWidth },
+  tileIcon: { width: 40, height: 40, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   tileValue: { fontFamily: 'Nunito_900Black', fontSize: 20, lineHeight: 26, fontVariant: ['tabular-nums'] },
   tileLabel: { fontFamily: 'Nunito_700Bold', fontSize: 13, lineHeight: 18 },
+  tileUnit: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 26 },
   todayTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   routineName: { fontFamily: 'Nunito_900Black', fontSize: 22, lineHeight: 28 },
   change: { minHeight: 44, justifyContent: 'center', paddingLeft: 8 },

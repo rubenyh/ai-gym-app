@@ -457,6 +457,7 @@ export const en = {
   'logger.setsDoneLabel': "Sets done",
   'logger.keyEnter': "Enter in reps completes the set",
   'logger.keyTab': "Tab moves between weight and reps",
+  'home.streakUnit': { one: "week", other: "weeks" },
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;
