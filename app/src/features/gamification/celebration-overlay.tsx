@@ -112,7 +112,9 @@ export function CelebrationOverlay({ sessions }: { sessions?: readonly (SessionD
       testID="celebration-overlay">
       {/* The background stays while iOS fades the Modal out after the last item. */}
       <SafeAreaView style={[styles.flex, { backgroundColor: theme.celebrationBackground }]}>
-        <View style={StyleSheet.absoluteFill} aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+        {/* The confetti layout is drawn for a 390 pt phone: on wider windows it stays centered around the moment. */}
+        <View style={[StyleSheet.absoluteFill, styles.confettiFrame]} aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+          <View style={styles.confettiBox}>
           {CONFETTI.map((c, i) => (
             <View
               key={i}
@@ -123,6 +125,7 @@ export function CelebrationOverlay({ sessions }: { sessions?: readonly (SessionD
               ]}
             />
           ))}
+          </View>
         </View>
         {/* Keyed by item: the next item starts with a fresh Continue and a fresh animation. */}
         {current ? (
@@ -210,6 +213,8 @@ function CelebrationMoment({ item, step, total, disabled, onDismiss }: { item: C
 const HALO = 250;
 
 const styles = StyleSheet.create({
+  confettiFrame: { alignItems: 'center' },
+  confettiBox: { width: 390, height: '100%' },
   flex: { flex: 1 },
   content: { flex: 1, alignItems: 'center', paddingTop: 28, paddingHorizontal: 24, paddingBottom: 34 },
   dots: { flexDirection: 'row', gap: 8 },

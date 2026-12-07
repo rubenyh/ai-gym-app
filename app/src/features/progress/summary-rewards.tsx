@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -29,7 +29,19 @@ import { useProgressData } from './use-progress-data';
  * itself is unsynced), and the confirmed-celebration overlay sharing this one full-history read. PR detection
  * runs only here, never on set completion. SESSION-04, GAME-01.
  */
-export function SummaryRewards({ sessionId }: { sessionId: string }) {
+export function SummaryRewards({
+  sessionId,
+  lead,
+  after,
+  aside,
+}: {
+  sessionId: string;
+  /** Desktop (HANDOFF WebResumen): given, the block splits in two columns; `lead` and `after` go around the rewards on the left. */
+  lead?: ReactNode;
+  after?: ReactNode;
+  /** Under the calendar on the right, e.g. the "Listo" button. */
+  aside?: ReactNode;
+}) {
   const t = useT();
   const theme = useTheme();
   const { sessions, summary, unit, goals, today } = useProgressData();
@@ -46,8 +58,7 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
   const week = weeks[0];
   const streak = weekStreak(weeks);
 
-  return (
-    <View accessibilityLabel={t('summary.rewards')} testID="summary-rewards" style={styles.block}>
+  const calendar = (
       <View style={[styles.calendar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         <MonthCalendarLines
           date={sessionLocalDate(session) ?? today}
@@ -60,6 +71,9 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
           }
         />
       </View>
+  );
+  const rewards = (
+    <>
       {qualifies ? (
         <RewardRow
           icon="star"
@@ -74,13 +88,35 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
       {prs.map((p) => (
         <PrLine key={`${p.exerciseKey}|${p.kind}|${p.loadGrams}`} pr={p} unit={unit} pendingLabel={session.pendingOps > 0 ? confirming : null} />
       ))}
+    </>
+  );
+
+  if (lead !== undefined)
+    return (
+      <View accessibilityLabel={t('summary.rewards')} testID="summary-rewards" style={styles.split}>
+        <View style={[styles.block, styles.left]}>
+          {lead}
+          {rewards}
+          {after}
+        </View>
+        <View style={[styles.block, styles.right]}>
+          {calendar}
+          {aside}
+        </View>
+        <CelebrationOverlay sessions={sessions} />
+      </View>
+    );
+  return (
+    <View accessibilityLabel={t('summary.rewards')} testID="summary-rewards" style={styles.block}>
+      {calendar}
+      {rewards}
       <CelebrationOverlay sessions={sessions} />
     </View>
   );
 }
 
 /** Celebrating pet and proud coach; the pet's celebrate trigger fires once after mount (design: summary = pet celebrate). */
-export function SummaryCharacters() {
+export function SummaryCharacters({ large = false }: { large?: boolean }) {
   const team = useTeam();
   const level = useLocalQuery((r) => r.rewardCache.get(), [])?.level ?? 1;
   const [celebrateSignal, setCelebrateSignal] = useState(0);
@@ -89,9 +125,9 @@ export function SummaryCharacters() {
   useEffect(() => setCelebrateSignal(1), []);
   return (
     <View style={styles.characters}>
-      <PetCharacter who={team.pet} stage={petStageForLevel(level)} mood="celebrating" size={84} celebrateSignal={celebrateSignal} />
+      <PetCharacter who={team.pet} stage={petStageForLevel(level)} mood="celebrating" size={large ? 130 : 84} celebrateSignal={celebrateSignal} />
       <View style={styles.coach}>
-        <CoachCharacter who={team.coach} mood="proud" size={76} />
+        <CoachCharacter who={team.coach} mood="proud" size={large ? 118 : 76} />
       </View>
     </View>
   );
@@ -136,6 +172,9 @@ function PrLine({ pr, unit, pendingLabel }: { pr: NewPr; unit: WeightUnit; pendi
 
 const styles = StyleSheet.create({
   block: { gap: 12 },
+  split: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  left: { flex: 1, minWidth: 0 },
+  right: { flex: 1.05, minWidth: 0 },
   characters: { flexDirection: 'row', alignItems: 'flex-end' },
   // The pair overlaps a little, as in the design, to leave the greeting room.
   coach: { marginLeft: -12 },

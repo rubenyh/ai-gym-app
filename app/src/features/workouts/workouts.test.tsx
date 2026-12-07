@@ -104,9 +104,21 @@ jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsF
 jest.mock('@/features/progress/summary-rewards', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
-  return { SummaryRewards: () => <View testID="summary-rewards" />, SummaryCharacters: () => <View testID="summary-characters" /> };
+  return {
+    // Renders the desktop slots it is given (lead, after, aside), like the real split layout.
+    SummaryRewards: ({ lead, after, aside }: { lead?: React.ReactNode; after?: React.ReactNode; aside?: React.ReactNode }) => (
+      <View testID="summary-rewards">
+        {lead}
+        {after}
+        {aside}
+      </View>
+    ),
+    SummaryCharacters: () => <View testID="summary-characters" />,
+  };
 });
 let mockLocale = 'en-US';
+let mockDesktop = false;
+jest.mock('@/hooks/use-desktop', () => ({ useIsDesktop: () => mockDesktop }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
@@ -532,6 +544,21 @@ describe('SummaryScreen', () => {
     await fireEvent.press(screen.getByText('Guardar como rutina'));
     expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
     expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();
+  });
+});
+
+describe('SummaryScreen on desktop', () => {
+  afterEach(() => {
+    mockDesktop = false;
+  });
+
+  it('puts the tiles, exercises and Done inside the two-column rewards block, with no footer copy', async () => {
+    mockDesktop = true;
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getAllByTestId('summary-done')).toHaveLength(1);
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    expect(screen.getByText('1 × 60 kg')).toBeTruthy();
   });
 });
 

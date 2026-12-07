@@ -14,7 +14,10 @@ import { borderWidth } from '@/design/tokens';
 import { useAccount } from '@/features/account/account-provider';
 import { SummaryCharacters, SummaryRewards } from '@/features/progress/summary-rewards';
 import { formatVolume, formatVolumeValue, formatWeight, volumeUnit, type WeightUnit } from '@/domain/units';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
+import { exerciseLine } from '@/features/community/session-post-card';
+import { previewSnapshot } from '@/features/community/snapshot';
 import { useLocale, useT, type Translate } from '@/i18n';
 
 import { errorMessage, formatClock, sessionStats, SyncBadge, useWeightUnit } from './common';
@@ -86,6 +89,7 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
   const theme = useTheme();
   const repos = useRepositories();
   const unit = useWeightUnit();
+  const desktop = useIsDesktop();
   const { state } = useAccount();
   const session = useLocalQuery((r) => r.sessions.get(sessionId), [sessionId]);
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
@@ -115,14 +119,22 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
   const date = session.completedAt
     ? new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short', timeZone: session.timezone }).format(new Date(session.completedAt)).replace(',', '').replace('.', '')
     : null;
+  const tiles = (
+    <View style={styles.tiles}>
+      <StatTile label={t('summary.duration')} value={String(Math.max(1, Math.round(stats.durationMs / 60_000)))} unit={t('summary.minutes')} />
+      <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} unit={volumeUnit(unit)} unitBelow />
+      <StatTile label={t('summary.sets')} value={String(stats.sets)} />
+    </View>
+  );
+  const doneButton = <PressableButton size="lg" label={t('summary.done')} onPress={done} testID="summary-done" />;
   return (
     <ThemedView style={styles.flex}>
       <SafeAreaView style={styles.flex} edges={['bottom', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={desktop ? styles.contentDesktop : styles.content}>
           <View style={styles.header}>
-            <SummaryCharacters />
+            <SummaryCharacters large={desktop} />
             <View style={styles.headerText}>
-              <ThemedText accessibilityRole="header" testID="summary-title" style={styles.title}>
+              <ThemedText accessibilityRole="header" testID="summary-title" style={[styles.title, desktop && styles.titleDesktop]}>
                 {name ? t('summary.greeting', { name }) : t('summary.greetingNoName')}
               </ThemedText>
               <ThemedText themeColor="textSecondary" style={styles.subtitle}>
@@ -141,16 +153,32 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
           </View>
           <SyncBadge meta={session} />
           <FormMessage text={message?.text} tone={message?.tone} />
-          <View style={styles.tiles}>
-            <StatTile label={t('summary.duration')} value={String(Math.max(1, Math.round(stats.durationMs / 60_000)))} unit={t('summary.minutes')} />
-            <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} unit={volumeUnit(unit)} unitBelow />
-            <StatTile label={t('summary.sets')} value={String(stats.sets)} />
-          </View>
-          <SummaryRewards sessionId={sessionId} />
+          {desktop ? (
+            <SummaryRewards
+              sessionId={sessionId}
+              lead={tiles}
+              after={
+                <View style={[styles.lines, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+                  {previewSnapshot(session).exercises.map((e, i) => (
+                    <View key={i} style={[styles.line, i > 0 && { borderTopWidth: borderWidth, borderTopColor: theme.backgroundSelected }]}>
+                      <ThemedText style={[styles.lineText, styles.flexShrink]}>{e.exerciseName}</ThemedText>
+                      <ThemedText themeColor="textSecondary" style={[styles.lineText, styles.nums]}>
+                        {exerciseLine(e, unit)}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              }
+              aside={doneButton}
+            />
+          ) : (
+            <>
+              {tiles}
+              <SummaryRewards sessionId={sessionId} />
+            </>
+          )}
         </ScrollView>
-        <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
-          <PressableButton size="lg" label={t('summary.done')} onPress={done} testID="summary-done" />
-        </View>
+        {desktop ? null : <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>{doneButton}</View>}
       </SafeAreaView>
     </ThemedView>
   );
@@ -164,5 +192,12 @@ const styles = StyleSheet.create({
   title: { fontFamily: 'Nunito_900Black', fontSize: 22, lineHeight: 27 },
   subtitle: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
   tiles: { flexDirection: 'row', gap: 10 },
+  contentDesktop: { gap: 20, paddingHorizontal: 44, paddingTop: 32, paddingBottom: 40, width: '100%', maxWidth: 1112, alignSelf: 'center' },
+  titleDesktop: { fontSize: 34, lineHeight: 42 },
+  flexShrink: { flex: 1, minWidth: 0 },
+  lines: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 20, borderWidth },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  lineText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14, lineHeight: 20 },
+  nums: { fontVariant: ['tabular-nums'] },
   footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, borderTopWidth: borderWidth },
 });
