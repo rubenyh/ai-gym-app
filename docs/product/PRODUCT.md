@@ -18,6 +18,7 @@ The three equally important product pillars are easy logging, useful personalize
 - History, personal records, exercise trends, consistency, training volume, and private body-weight history.
 - Hybrid AI coach: structured profile forms plus natural-language preferences, editable weekly programs, and explicit approval before activation.
 - Coaching only when requested, with manual features independent of AI availability.
+- The coach is an open chat (user decision 2026-12-07, [C-04](../planning/DECISIONS.md)); program proposals from it are drafts that become active only after explicit approval.
 - XP, levels, badges, user-defined weekly goals, one default pet with growth, and a separate coach character.
 - Rive for the pet; Lottie only when useful for authored flow animations; Reanimated including keyframes for interface motion.
 - Public/private profiles, approved follows for private profiles, following feed, likes, comments, and copying workouts.
@@ -44,7 +45,7 @@ Public means visible to other signed-in app users; the prototype has no unauthen
 
 ## Exclusions
 
-No payments, ads, automated weekly coaching, full conversational chat, direct messages, leaderboards, wearables, nutrition planning, or medical diagnosis. No supersets, effort ratings, timed exercise/distance logging, or concurrent multi-device editing optimization in this version. Exercise catalog breadth does not expand the supported logging modes.
+No payments, ads, automated weekly coaching, direct messages, leaderboards, wearables, nutrition planning, or medical diagnosis. No supersets, effort ratings, timed exercise/distance logging, or concurrent multi-device editing optimization in this version. Exercise catalog breadth does not expand the supported logging modes.
 
 ## Success criteria
 
