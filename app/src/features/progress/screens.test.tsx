@@ -19,6 +19,8 @@ let mockFocused = true;
 let mockProgram: unknown = null;
 let mockRoutine: unknown = null;
 let mockLocale = 'en-US';
+let mockDesktop = false;
+jest.mock('@/hooks/use-desktop', () => ({ useIsDesktop: () => mockDesktop }));
 const mockHistory = jest.fn((_opts?: { limit?: number }) => mockSessions.map((s) => ({ ...s, serverRevision: null, pendingOps: 1, conflict: false })));
 const mockRepos = {
   sessions: { history: mockHistory, active: () => null, startEmpty: mockStartEmpty },
@@ -100,6 +102,7 @@ describe('progress screens', () => {
     mockProgram = null;
     mockRoutine = null;
     mockLocale = 'en-US';
+    mockDesktop = false;
     jest.clearAllMocks();
     jest.mocked(useReducedMotion).mockReturnValue(false);
   });
@@ -203,6 +206,30 @@ describe('progress screens', () => {
     for (const node of screen.getAllByText(longName)) expect(node.props.numberOfLines).toBeUndefined();
     await fireEvent.press(screen.getByTestId('start-planned'));
     expect(mockStart).toHaveBeenCalledWith('r1');
+  });
+
+  it('Home on desktop moves the main action to the header and lists recent activity', async () => {
+    mockDesktop = true;
+    mockProgram = { name: 'Plan', days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, routineId: 'r1' })) };
+    mockRoutine = {
+      id: 'r1',
+      name: 'Leg day',
+      archived: false,
+      exercises: [{ id: 'e1', exerciseName: 'Squat (Barbell)', restSeconds: 120, sets: [{ targetReps: 6 }, { targetReps: 8 }, { targetReps: 8 }] }],
+    };
+    await render(<HomeScreen />);
+    expect(screen.getAllByTestId('start-planned')).toHaveLength(1);
+    expect(screen.queryByLabelText('Profile & settings')).toBeNull();
+    expect(screen.getByText('3 × 6–8')).toBeTruthy();
+    expect(screen.getByText('Recent activity')).toBeTruthy();
+    expect(screen.getByText(sessionFixture.name)).toBeTruthy();
+    expect(screen.getByLabelText(/days? trained this week$/)).toBeTruthy();
+  });
+
+  it('Progress on desktop shows 12 weeks of consistency', async () => {
+    mockDesktop = true;
+    await render(<ProgressScreen />);
+    expect(screen.getByText('Consistency · last 12 weeks')).toBeTruthy();
   });
 
   it('Home speaks Spanish for es-MX devices', async () => {
