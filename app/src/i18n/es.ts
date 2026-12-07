@@ -441,4 +441,8 @@ export const es: Record<MessageKey, Message> = {
   'home.seeHistory': "Ver historial",
   'home.recentMeta': "{minutes} min · {volume} · {sets} series",
   'home.streakStart': "Cumple tu meta una semana y empieza tu racha",
+  'workouts.freeWorkout': "Entrenamiento libre",
+  'workouts.restDay': "Descanso",
+  'workouts.start': "Empezar",
+  'workouts.editShort': "Editar",
 };

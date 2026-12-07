@@ -442,6 +442,10 @@ export const en = {
   'home.seeHistory': "See history",
   'home.recentMeta': "{minutes} min · {volume} · {sets} sets",
   'home.streakStart': "Meet your goal for a week to start your streak",
+  'workouts.freeWorkout': "Free workout",
+  'workouts.restDay': "Rest",
+  'workouts.start': "Start",
+  'workouts.editShort': "Edit",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;
