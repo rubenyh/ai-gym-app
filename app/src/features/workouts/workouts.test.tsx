@@ -15,7 +15,7 @@ import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
 import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
 import { SummaryScreen } from './summary-screen';
-import { WorkoutsHome } from './workouts-home';
+import { lastDone, WorkoutsHome } from './workouts-home';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 const T0 = Date.parse('2026-11-25T10:00:00.000Z');
@@ -69,6 +69,7 @@ const mockRepos = {
   sessions: {
     get: jest.fn(() => (mockState.session ? { ...mockState.session, serverRevision: null, pendingOps: 0, conflict: false } : null)),
     active: jest.fn(() => mockState.active),
+    history: jest.fn(() => []),
     restTimer: jest.fn(() => mockState.timer),
     previousResults: jest.fn(() => null),
     setCompleted: jest.fn(),
@@ -92,8 +93,11 @@ jest.mock('@/db/repositories-context', () => ({
   useLocalQuery: (read: (r: unknown) => unknown) => read(mockRepos),
 }));
 jest.mock('@/features/account/account-provider', () => ({
-  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit }, profile: { displayName: '' } } } }),
+  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit, timezone: 'UTC' }, profile: { displayName: '' } } } }),
 }));
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
+jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
 jest.mock('@/features/progress/summary-rewards', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -558,6 +562,30 @@ describe('WorkoutsHome', () => {
     expect(alert).toHaveBeenCalledWith('Workout in progress', expect.any(String), expect.any(Array));
     const buttons = alert.mock.calls[0][2]!.map((b) => b.text);
     expect(buttons).toEqual(expect.arrayContaining(['Resume', 'Discard']));
+  });
+});
+
+describe('WorkoutsHome routines', () => {
+  it("outlines today's program routine and starts it from its play button", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const weekday = ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    const routine = { id: 'r1', name: 'Pierna A', archived: false, exercises: [], serverRevision: 1, pendingOps: 0, conflict: false };
+    jest.mocked(mockRepos.routines.list).mockReturnValue([routine] as never);
+    jest.mocked(mockRepos.programs.active).mockReturnValue({ id: 'p1', name: 'Fuerza', days: [{ weekday, routineId: 'r1' }], serverRevision: 1, pendingOps: 0, conflict: false } as never);
+    await render(<WorkoutsHome />);
+    expect(screen.getByText('Program: Fuerza')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('1 saved')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Pierna A' }));
+    expect(mockRepos.sessions.startFromRoutine).toHaveBeenCalledWith('r1');
+    jest.mocked(mockRepos.routines.list).mockReturnValue([]);
+    jest.mocked(mockRepos.programs.active).mockReturnValue(null);
+  });
+
+  it('says when a routine was last done in days, then weeks', () => {
+    expect(lastDone('2026-12-04', '2026-12-07', 'es')).toBe('hace 3 días');
+    expect(lastDone('2026-12-07', '2026-12-07', 'en')).toBe('today');
+    expect(lastDone('2026-11-16', '2026-12-07', 'en')).toBe('3 weeks ago');
   });
 });
 
