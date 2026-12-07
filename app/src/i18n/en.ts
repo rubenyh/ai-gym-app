@@ -443,6 +443,22 @@ export const en = {
   'logger.keyEnter': "Enter in reps completes the set",
   'logger.keyTab': "Tab moves between weight and reps",
   'home.streakUnit': { one: "week", other: "weeks" },
+  'header.catalog': "Exercise catalog",
+  'header.exercise': "Exercise",
+  'header.customExercise': "Custom exercise",
+  'header.routine': "Routine",
+  'header.program': "Program",
+  'header.history': "History",
+  'header.workoutDetails': "Workout details",
+  'header.achievements': "Achievements",
+  'header.bodyWeight': "Body weight",
+  'header.findPeople': "Find people",
+  'header.followers': "Followers",
+  'header.post': "Post",
+  'header.profile': "Profile",
+  'header.shareWorkout': "Share workout",
+  'history.empty': "No finished workouts yet.",
+  'history.loadMore': "Load more",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

@@ -10,7 +10,11 @@ import { ThemedText } from '@/components/themed-text';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import { sessionDoc, type PerformedSet, type SessionDoc } from '@/domain/contracts';
 import type { HistoryCursor, Repositories, SyncMeta } from '@/domain/repositories';
+import { useAccount } from '@/features/account/account-provider';
 import { deletePost, findPostsForSession } from '@/features/community/api';
+import { postDay } from '@/features/community/session-post-card';
+import { localDateIn } from '@/features/progress/calc/dates';
+import { useLocale, useT } from '@/i18n';
 
 import { errorMessage, formatClock, REPS_REQUIRED, sessionStats, SyncBadge, useWeightUnit } from './common';
 import { SetRow } from './set-row';
@@ -33,18 +37,25 @@ export function readHistoryPages(r: Repositories, pages: number) {
 }
 
 export function HistoryScreen() {
+  const t = useT();
+  const locale = useLocale();
+  const { state } = useAccount();
+  const today = localDateIn(new Date(), state.kind === 'ready' ? state.account.settings.timezone : 'UTC');
   const [pages, setPages] = useState(1);
   const { sessions, hasMore } = useLocalQuery((r) => readHistoryPages(r, pages), [pages]);
   return (
     <Screen>
-      {sessions.length === 0 ? <ThemedText themeColor="textSecondary">No finished workouts yet.</ThemedText> : null}
+      {sessions.length === 0 ? <ThemedText themeColor="textSecondary">{t('history.empty')}</ThemedText> : null}
       {sessions.map((s) => {
         const stats = sessionStats(s);
+        const meta = [s.localDate ? postDay(s.localDate, today, locale) : null, formatClock(stats.durationMs), t('common.sets', { count: stats.sets })]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <Pressable
             key={s.id}
             accessibilityRole="button"
-            accessibilityLabel={`${s.name}, ${s.localDate ?? ''}, ${stats.sets} sets`}
+            accessibilityLabel={`${s.name}, ${meta}`}
             onPress={() => router.push({ pathname: '/training/history/[id]', params: { id: s.id } })}>
             <Card>
               <Row>
@@ -52,13 +63,13 @@ export function HistoryScreen() {
                 <SyncBadge meta={s} />
               </Row>
               <ThemedText type="small" themeColor="textSecondary">
-                {s.localDate} · {formatClock(stats.durationMs)} · {stats.sets} sets
+                {meta}
               </ThemedText>
             </Card>
           </Pressable>
         );
       })}
-      {hasMore ? <Button label="Load more" variant="secondary" onPress={() => setPages((n) => n + 1)} /> : null}
+      {hasMore ? <Button label={t('history.loadMore')} variant="secondary" onPress={() => setPages((n) => n + 1)} /> : null}
     </Screen>
   );
 }
