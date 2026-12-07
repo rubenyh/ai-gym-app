@@ -5,7 +5,7 @@ Code: [`app/src/components/characters/contract.ts`](../../app/src/components/cha
 truth for the names below), static SVG art in `app/assets/characters/` (mapped in `assets.ts`), runtime adapters in
 `rive-character.tsx` (Android/iOS) and `rive-character.web.tsx` (web).
 
-The user picks one of three **coaches** and one of three **pets** (stored in the profile, `coach_who` / `pet_who`).
+The user picks one of three **coaches** and one of three **pets** (stored privately in `user_settings`, `coach_who` / `pet_who`; other accounts cannot read them).
 Style: flat, no outline, big head, expressive eyes, thick arms, one darker shade for shadows. The static SVGs in
 `app/assets/characters/` are the guide for shape, colour and pose, and the reduced-motion / Rive-failure fallback.
 

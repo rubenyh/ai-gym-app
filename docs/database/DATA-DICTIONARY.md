@@ -39,6 +39,7 @@ no delete (account deletion is deferred, cascades from `auth.users`).
 | weight_unit | `weight_unit` (`kg`, `lb`) | no | | Display/input only. |
 | length_unit | `length_unit` (`cm`, `ft_in`) | no | | Display/input only. |
 | timezone | text | no | | Valid IANA zone. Current preference; history lives in `weekly_goals`. |
+| coach_who / pet_who | smallint | no | 0 | Chosen coach and pet, 0–2 (`user_settings_coach_who_range` / `_pet_who_range`). Coach data is private, so they live here and not in `profiles`. Written only through `sync_push` (`account_settings`); not in the update grant, and the insert grant excludes them. |
 | created_at / updated_at | timestamptz | no | `now()` | |
 
 **Access:** owner select/insert/update. **Trigger** `user_settings_carry_goal_timezone`: a timezone change upserts
@@ -200,7 +201,7 @@ Migrations: `app/src/db/migrations/` (Drizzle), run before any query.
 | Table | Columns | Notes |
 | --- | --- | --- |
 | account_profile | id (PK), handle, display_name, visibility, avatar_path, updated_at | Mirror of own `profiles` row. |
-| user_settings | id (PK, always 1), weight_unit, length_unit, timezone, updated_at | Mirror of own settings. |
+| user_settings | id (PK, always 1), weight_unit, length_unit, timezone, updated_at, coach_who, pet_who | Mirror of own settings (coach/pet since 0004). |
 | weekly_goals | effective_week (PK), target_days, timezone | Mirror of own goal history. |
 
 Device training tables, `outbox` and `sync_state` are owned by the app data layer (`app/src/db/schema.ts`).
@@ -212,5 +213,6 @@ Device training tables, `outbox` and `sync_state` are owned by the app data laye
 | `account_settings` sync aggregate (no new table) | `…180000_account_settings_sync` | Offline edits of display name, visibility, units, timezone and weekly goal arrive via `sync_push`; `private.apply_account_settings` writes `profiles`/`user_settings`/`weekly_goals` and schedules goals only for future weeks (returns the week used). `private.touch_account_settings` + trigger `account_settings_changed` bump the aggregate revision and change log when those rows change. Handle and avatar remain direct (online) updates. |
 | `private.can_view_avatar(name)` + policy `avatars_select_unblocked` | `…190000_security_hardening` | Avatar objects readable by signed-in users only when neither side blocked the other (replaces the any-signed-in policy). Also: `has_weekly_goal` answers only for the caller; anon loses execute on helpers/trigger functions and reward sequences; default privileges no longer grant future `public` objects to anon. |
 | `private.coach_daily_usage` (UTC day, count) | `…200000_coach_hardening` | Atomic operator daily cap across processes; not exposed via the API. `coach_begin_request` also enforces the per-user hourly limit (≤ 10, the service may only lower it) and expires `pending` requests older than 5 minutes as retryable failures. `coach_save_draft` only transitions `pending` drafts. `coach_approval` requires the draft's own base revision and revalidates edited content against the stored draft. |
+| `user_settings.coach_who` / `pet_who` | `20261206120000_profile_team_choice` | Chosen coach and pet in the `account_settings` aggregate (`coachWho`/`petWho`, optional for operations from older app versions). Owner-only through `user_settings` RLS; `profiles` (readable by other signed-in users) has no team columns. pgTAP `14_profile_team_choice` checks a stranger, an approved follower, a pending requester and a blocked account cannot read them. |
 | `public.get_feed(p_before, p_before_id, p_limit)` | `…220000_feed_cursor_and_counts` | Keyset cursor `(published_at, id)`; replaces `get_feed(p_before, p_limit)`. Counts via `private.post_counts(post_id)` (definer, reachable only for RLS-visible posts in the feed query). |
 | Expression index on sessions `coalesce(completed_at, started_at)` | `…210000_performance_indexes` | Weekly reward reconciliation range scans. |
