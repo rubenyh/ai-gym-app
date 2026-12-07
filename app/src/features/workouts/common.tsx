@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 
 import { SmallButton } from '@/components/ui/layout';
 import { ThemedText } from '@/components/themed-text';
-import type { RoutineDoc, SessionDoc } from '@/domain/contracts';
+import type { SessionDoc } from '@/domain/contracts';
 import type { SyncMeta } from '@/domain/repositories';
 import type { WeightUnit } from '@/domain/units';
 import { useAccount } from '@/features/account/account-provider';
@@ -102,7 +102,7 @@ export function sessionStats(doc: SessionDoc) {
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
 /** shortcut: ~45 s per set plus its rest (90 s when unset); replace with logged durations once there is history. */
-export function routineMinutes(routine: Pick<RoutineDoc, 'exercises'>): number {
+export function routineMinutes(routine: { exercises: readonly { sets: readonly unknown[]; restSeconds: number | null }[] }): number {
   const seconds = routine.exercises.reduce((sum, e) => sum + e.sets.length * (45 + (e.restSeconds ?? 90)), 0);
   return Math.max(1, Math.round(seconds / 60));
 }

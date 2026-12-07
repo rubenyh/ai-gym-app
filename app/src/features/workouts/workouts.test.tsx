@@ -5,6 +5,7 @@ import type { SessionDoc } from '@/domain/contracts';
 import type { Repositories, RestTimer } from '@/domain/repositories';
 import { GRAMS_PER_LB } from '@/domain/units';
 import { haptic } from '@/design/haptics';
+import { createTranslator } from '@/i18n';
 
 import { deletePost, findPostsForSession } from '@/features/community/api';
 import { router } from 'expo-router';
@@ -13,6 +14,7 @@ import { ActiveSessionBar } from './active-session-bar';
 import { REPS_REQUIRED, routineMinutes } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
+import { buildRoutine, exerciseMeta } from './routine-editor';
 import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
 import { SummaryScreen } from './summary-screen';
 import { lastDone, WorkoutsHome } from './workouts-home';
@@ -611,5 +613,25 @@ describe('routineMinutes', () => {
     // 3 × (45 + 120) + 2 × (45 + 90) = 495 + 270 = 765 s ≈ 13 min
     expect(routineMinutes({ exercises: [ex(3, 120), ex(2, null)] } as never)).toBe(13);
     expect(routineMinutes({ exercises: [] })).toBe(1);
+  });
+});
+
+describe('routine editor', () => {
+  const es = createTranslator('es');
+  const draft = (reps: string[], rest: string) => ({ rest, sets: reps.map((r, i) => ({ id: String(i), reps: r, load: '' })) });
+
+  it('summarises targets as a reps range and the rest', () => {
+    expect(exerciseMeta(draft(['6', '8', '8'], '120'), es)).toBe('6–8 reps · descanso 2:00');
+    expect(exerciseMeta(draft(['12', '12'], ''), es)).toBe('12 reps');
+    expect(exerciseMeta(draft(['', ''], ''), es)).toBe('Sin objetivos');
+  });
+
+  it('returns errors in the account language', () => {
+    const base = { id: '22222222-2222-4222-8222-222222222222', archived: false, origin: 'manual' as const };
+    const squat = { id: '33333333-3333-4333-8333-333333333333', exerciseKey: 'squat', exerciseName: 'Squat (Barbell)', notes: '', loadMode: 'external' as const };
+    expect(buildRoutine(base, '  ', '', [], 'kg', es)).toBe('Escribe un nombre para la rutina.');
+    expect(buildRoutine(base, 'Pierna A', '', [{ ...squat, ...draft(['x'], '90') }], 'kg', es)).toBe(
+      'Squat (Barbell), serie 1: las reps objetivo deben ser un número entero.',
+    );
   });
 });
