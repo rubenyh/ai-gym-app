@@ -1,9 +1,10 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Button, FormMessage, TextField } from '@/components/form';
+import { OverflowMenu } from '@/components/ui';
 import { Card, Row, Screen, SectionTitle, SmallButton } from '@/components/ui/layout';
 import { ThemedText } from '@/components/themed-text';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
@@ -156,7 +157,21 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
       <TextField label="Workout name" value={draft.name} onChangeText={(name) => setDraft((d) => d && { ...d, name })} maxLength={100} />
       {draft.exercises.map((ex) => (
         <Card key={ex.id}>
-          <SectionTitle>{ex.exerciseName}</SectionTitle>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <SectionTitle>{ex.exerciseName}</SectionTitle>
+            </View>
+            {ex.sets.length > 0 ? (
+              <OverflowMenu
+                accessibilityLabel={`Options for ${ex.exerciseName}`}
+                items={ex.sets.map((s, j) => ({
+                  label: `Remove set ${j + 1}`,
+                  destructive: true,
+                  onPress: () => setSets(ex.id, (sets) => sets.filter((x) => x.id !== s.id)),
+                }))}
+              />
+            ) : null}
+          </Row>
           {ex.sets.map((s, j) => (
             <SetRow
               key={s.id}
@@ -168,7 +183,6 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
                 onCommitLoad: (loadGrams) => updateSet(ex.id, s.id, { loadGrams }),
                 onToggle: (completed) =>
                   updateSet(ex.id, s.id, { completed, completedAt: completed ? (s.completedAt ?? new Date().toISOString()) : null }),
-                onRemove: () => setSets(ex.id, (sets) => sets.filter((x) => x.id !== s.id)),
               }}
             />
           ))}

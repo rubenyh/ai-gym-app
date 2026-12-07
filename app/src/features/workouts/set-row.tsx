@@ -4,23 +4,22 @@ import Animated from 'react-native-reanimated';
 
 import { FormMessage } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
 import type { PerformedSet } from '@/domain/contracts';
 import { formatWeight, parseWeight, type WeightUnit } from '@/domain/units';
 import { haptic } from '@/design/haptics';
 import { useEntering, usePressSink } from '@/design/motion';
-import { radii } from '@/design/tokens';
+import { Icon } from '@/components/ui/icon';
+import { borderWidth } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
 import { createTranslator, useT, type Translate } from '@/i18n';
 
-import { confirmDestructive, parseReps } from './common';
+import { parseReps } from './common';
 
 export type SetRowHandlers = {
   onCommitReps: (reps: number | null) => void;
   onCommitLoad: (grams: number | null) => void;
   /** Returns false when the write failed (nothing changed); void/true otherwise. */
   onToggle: (completed: boolean) => boolean | void;
-  onRemove: () => void;
 };
 
 /** Fixed-width columns (index, inputs, check) stop scaling here so values never clip at large system text. */
@@ -54,21 +53,18 @@ export function SetHeader({ unit }: { unit: WeightUnit }) {
   // Compact rows label their own fields; header columns would not line up with wrapped controls.
   if (useCompactSetRow()) return null;
   // One line each: a header word never breaks mid-word; at very large text it ends in an ellipsis instead.
+  const cell = (text: string, style: object) => (
+    <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1} maxFontSizeMultiplier={FONT_CAP} style={style}>
+      {text}
+    </ThemedText>
+  );
   return (
-    <View style={styles.row} accessible={false}>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.index}>
-        #
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.previous}>
-        {t('logger.previous')}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.col, styles.center]}>
-        {unit}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.col, styles.center]}>
-        {t('logger.reps')}
-      </ThemedText>
-      <View style={styles.spacer} />
+    <View style={[styles.row, styles.header]} accessible={false}>
+      {cell(t('logger.set'), styles.index)}
+      {cell(t('logger.previous'), styles.previous)}
+      {cell(unit, [styles.col, styles.center, styles.unit])}
+      {cell(t('logger.reps'), [styles.col, styles.center])}
+      <View style={styles.checkCol} />
     </View>
   );
 }
@@ -163,11 +159,11 @@ export function SetRow({
     haptic('select');
   }
 
-  function confirmRemove() {
-    confirmDestructive(t('logger.removeSetTitle'), t('logger.removeSetBody', { n }), t('logger.remove'), handlers.onRemove, t('logger.cancel'));
-  }
-
-  const inputStyle = [styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.borderStrong }];
+  const done = set.completed;
+  const inputStyle = [
+    styles.input,
+    { color: theme.text, backgroundColor: done ? theme.backgroundElement : theme.background, borderColor: done ? theme.brandSoftBorder : theme.borderStrong },
+  ];
   const target = targetText(set.targetReps, set.targetLoadGrams, unit, t);
   const label = loadLabel(set.loadMode, unit, t);
   const web = Platform.OS === 'web';
@@ -175,12 +171,12 @@ export function SetRow({
   const columnStyle = compact ? styles.fieldInput : styles.col;
 
   const indexText = (
-    <ThemedText type="number" maxFontSizeMultiplier={FONT_CAP} style={styles.index}>
+    <ThemedText maxFontSizeMultiplier={FONT_CAP} style={[styles.index, styles.indexText]}>
       {n}
     </ThemedText>
   );
   const previousText = (
-    <ThemedText type="small" themeColor="textSecondary" style={styles.previous}>
+    <ThemedText type="small" themeColor="textSecondary" style={[styles.previous, styles.previousText]}>
       {compact ? t('logger.previousValue', { value: previous ?? '—' }) : (previous ?? '—')}
     </ThemedText>
   );
@@ -217,43 +213,31 @@ export function SetRow({
       style={[inputStyle, columnStyle, styles.numberInput]}
     />
   );
-  const buttons = (
-    <View style={styles.row}>
-      <Animated.View style={sink.animatedStyle}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={set.completed ? t('logger.completedSet', { n }) : t('logger.completeSet', { n })}
-          accessibilityState={{ selected: set.completed }}
-          {...(web ? { 'aria-pressed': set.completed } : {})}
-          onPress={toggle}
-          onPressIn={sink.onPressIn}
-          onPressOut={sink.onPressOut}
-          style={[
-            styles.check,
-            {
-              backgroundColor: set.completed ? theme.brand : theme.backgroundElement,
-              borderColor: set.completed ? theme.brandDeep : theme.borderStrong,
-            },
-          ]}>
-          {set.completed ? (
-            <Animated.View entering={pop}>
-              <ThemedText type="heading" maxFontSizeMultiplier={FONT_CAP} style={{ color: theme.onBrand }}>
-                ✓
-              </ThemedText>
-            </Animated.View>
-          ) : null}
-        </Pressable>
-      </Animated.View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('logger.removeSet', { n })} onPress={confirmRemove} style={styles.more}>
-        <ThemedText type="heading" themeColor="textSecondary">
-          …
-        </ThemedText>
+  const check = (
+    <Animated.View style={[styles.checkCol, sink.animatedStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={done ? t('logger.completedSet', { n }) : t('logger.completeSet', { n })}
+        accessibilityState={{ selected: done }}
+        {...(web ? { 'aria-pressed': done } : {})}
+        onPress={toggle}
+        onPressIn={sink.onPressIn}
+        onPressOut={sink.onPressOut}
+        style={[
+          styles.check,
+          { backgroundColor: done ? theme.brand : theme.backgroundElement, borderColor: done ? theme.brand : theme.borderStrong, borderBottomColor: done ? theme.brandDeep : theme.border },
+        ]}>
+        {done ? (
+          <Animated.View entering={pop}>
+            <Icon name="check" size={22} strokeWidth={3} color={theme.onBrand} />
+          </Animated.View>
+        ) : null}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { backgroundColor: done ? theme.brandSoft : 'transparent' }]}>
       {compact ? (
         <>
           <View style={styles.row}>
@@ -270,7 +254,7 @@ export function SetRow({
               <FieldLabel text={t('logger.reps')} />
               {repsInput}
             </View>
-            {buttons}
+            {check}
           </View>
         </>
       ) : (
@@ -279,7 +263,7 @@ export function SetRow({
           {previousText}
           {loadInput}
           {repsInput}
-          {buttons}
+          {check}
         </View>
       )}
       {target ? (
@@ -302,23 +286,27 @@ function FieldLabel({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: Spacing.half, paddingVertical: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  index: { width: 22, flexShrink: 0 },
+  wrap: { gap: 4, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: { paddingHorizontal: 6, paddingTop: 4 },
+  // Wider than the design's 34 px so the 12 px caption "SERIE" fits whole.
+  index: { width: 42, flexShrink: 0, textAlign: 'center' },
+  unit: { textTransform: 'none' },
+  indexText: { fontFamily: 'Nunito_900Black', fontSize: 16, lineHeight: 22 },
   // Takes the leftover width and wraps (never truncates) so long copy cannot push the row sideways. Never
-  // narrower than the header word ("Previous" 54.7 px, "Anterior" 52.7 px in Nunito SemiBold 14).
-  previous: { flex: 1, minWidth: 58 },
-  // 64 px when there is room; shrinks to 54 (still fits "102.5" at 16 px) so `previous` keeps its 58 px down to
-  // the 380 px compact threshold: 22 + 58 + 2 × 54 + 92 + 4 gaps = 296 = 380 − screen, card padding and border.
-  col: { flexBasis: 64, flexShrink: 1, minWidth: 54 },
+  // narrower than the header word ("ANTERIOR" / "PREVIOUS" in the 12 px caption).
+  previous: { flexGrow: 1.3, flexBasis: 0, minWidth: 64 },
+  previousText: { fontFamily: 'Nunito_700Bold', fontVariant: ['tabular-nums'] },
+  // Design grid 34 (here 42) · 1.3fr · 1fr · 1fr · 48. Inputs keep 54 px (fits "102.5" at 17 px) down to the 380 px compact
+  // threshold: 380 − screen (2 × 16), card padding and border (2 × 14), row padding (2 × 6) = 308 ≥ 42 + 64 + 2 × 54 + 48 + 4 × 8.
+  col: { flexGrow: 1, flexBasis: 0, minWidth: 54 },
   center: { textAlign: 'center' },
-  spacer: { width: 44 + 44 + Spacing.one },
+  checkCol: { width: 48, flexShrink: 0, alignItems: 'center' },
   wrapRow: { flexWrap: 'wrap' },
   // Compact field: grows to the wrapped line's width, never narrower than a 64 px input.
-  field: { flexGrow: 1, flexBasis: 64, minWidth: 64, gap: Spacing.half },
+  field: { flexGrow: 1, flexBasis: 64, minWidth: 64, gap: 4 },
   fieldInput: { alignSelf: 'stretch' },
   numberInput: { textAlign: 'center' },
-  input: { minHeight: 44, borderRadius: radii.md, borderWidth: 1, paddingHorizontal: Spacing.one, fontFamily: 'Nunito_700Bold', fontSize: 16, fontVariant: ['tabular-nums'] },
-  check: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  input: { height: 44, borderRadius: 12, borderWidth, paddingHorizontal: 4, fontFamily: 'Nunito_800ExtraBold', fontSize: 17, fontVariant: ['tabular-nums'] },
+  check: { width: 44, height: 44, borderRadius: 14, borderWidth, borderBottomWidth: 5, alignItems: 'center', justifyContent: 'center' },
 });

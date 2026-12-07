@@ -78,6 +78,8 @@ const mockRepos = {
     startFromRoutine: jest.fn(),
     startRestTimer: jest.fn(),
     clearRestTimer: jest.fn(),
+    extendRestTimer: jest.fn(),
+    removeSet: jest.fn(),
     delete: jest.fn(),
   },
   programs: { active: jest.fn(() => null), list: jest.fn(() => []) },
@@ -133,13 +135,13 @@ describe('LoggerScreen', () => {
     jest.useFakeTimers({ now: T0 });
     mockState.timer = { sessionId: SESSION_ID, endsAt: new Date(T0 + 75_000).toISOString(), durationSeconds: 90 };
     const first = await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Rest 1:15')).toBeTruthy();
+    expect(screen.getByText('Rest · 1:15')).toBeTruthy();
     await first.unmount();
 
     // App was closed for 30 s: the countdown is recomputed from the wall clock, not resumed.
     jest.setSystemTime(T0 + 30_000);
     await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Rest 0:45')).toBeTruthy();
+    expect(screen.getByText('Rest · 0:45')).toBeTruthy();
 
     await act(async () => {
       jest.setSystemTime(T0 + 80_000);
@@ -193,9 +195,9 @@ describe('finishing the workout', () => {
     mockRepos.sessions.finish.mockImplementationOnce(() => {
       throw new Error('disk full');
     });
-    await fireEvent.press(screen.getByText('Finish workout'));
+    await fireEvent.press(screen.getByLabelText('Finish workout'));
     expect(haptic).not.toHaveBeenCalledWith('success');
-    await fireEvent.press(screen.getByText('Finish workout'));
+    await fireEvent.press(screen.getByLabelText('Finish workout'));
     expect(mockRepos.sessions.finish).toHaveBeenCalledTimes(2);
     const successes = (haptic as jest.Mock).mock.calls.filter(([kind]) => kind === 'success');
     expect(successes).toHaveLength(1);
@@ -225,7 +227,7 @@ describe('set completion', () => {
         set={set}
         index={0}
         unit="kg"
-        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }}
+        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle }}
       />,
     );
     const check = screen.getByLabelText('Complete set 1');
@@ -239,7 +241,7 @@ describe('set completion', () => {
     const done = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
     const open = { ...done, completed: false };
     const onToggle = jest.fn();
-    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle };
     const view = await render(<SetRow set={open} index={0} unit="kg" handlers={handlers} />);
     await fireEvent.press(screen.getByLabelText('Complete set 1'));
     await view.rerender(<SetRow set={done} index={0} unit="kg" handlers={handlers} />);
@@ -258,7 +260,7 @@ describe('set completion', () => {
   it('completes the set on Enter in the reps field on web only', async () => {
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const onToggle = jest.fn();
-    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle };
     const native = await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
     await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
     expect(onToggle).not.toHaveBeenCalled();
@@ -271,20 +273,17 @@ describe('set completion', () => {
     jest.restoreAllMocks();
   });
 
-  it('removes a set only after confirming, and not when cancelled', async () => {
+  it('removes a set from the exercise menu only after confirming', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const onRemove = jest.fn();
-    const set = makeSession().exercises[0].sets[0];
-    await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove }} />,
-    );
-    await fireEvent.press(screen.getByLabelText('Remove set 1'));
-    expect(onRemove).not.toHaveBeenCalled();
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    await fireEvent.press(screen.getByLabelText(/^Options for /));
+    await fireEvent.press(screen.getByText('Remove set 1'));
+    expect(mockRepos.sessions.removeSet).not.toHaveBeenCalled();
     const buttons = alert.mock.calls[0][2]!;
     buttons.find((b) => b.style === 'cancel')!.onPress?.();
-    expect(onRemove).not.toHaveBeenCalled();
+    expect(mockRepos.sessions.removeSet).not.toHaveBeenCalled();
     buttons.find((b) => b.style === 'destructive')!.onPress?.();
-    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(mockRepos.sessions.removeSet).toHaveBeenCalledWith(SESSION_ID, '33333333-3333-4333-8333-333333333333');
     alert.mockRestore();
   });
 
@@ -292,7 +291,7 @@ describe('set completion', () => {
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const onToggle = jest.fn().mockReturnValueOnce(false);
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle }} />,
     );
     await fireEvent.press(screen.getByLabelText('Complete set 1'));
     expect(haptic).not.toHaveBeenCalled();
@@ -307,7 +306,7 @@ describe('set completion', () => {
     const onToggle = jest.fn();
     const onCommitReps = jest.fn();
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle }} />,
     );
     await fireEvent.changeText(screen.getByLabelText('Set 1 reps'), '9');
     await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
@@ -319,7 +318,7 @@ describe('set completion', () => {
   it('caps font scaling on the fixed-width columns', async () => {
     const set = makeSession().exercises[0].sets[0];
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn() }} />,
     );
     expect(screen.getByLabelText('Set 1 reps').props.maxFontSizeMultiplier).toBe(1.4);
     expect(screen.getByLabelText('Set 1 Weight (kg)').props.maxFontSizeMultiplier).toBe(1.4);
@@ -335,21 +334,20 @@ describe('set completion', () => {
 });
 
 describe('SetRow at 200 % zoom (195 px)', () => {
-  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() });
+  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn() });
 
   it('keeps the one-line row at 390 px', async () => {
     const set = makeSession().exercises[0].sets[0];
-    await render(<SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />);
-    expect(screen.getByText('8 × 60 kg')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexBasis).toBe(64);
+    await render(<SetRow set={set} index={0} unit="kg" previous="60 kg × 8" handlers={handlers()} />);
+    expect(screen.getByText('60 kg × 8')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexGrow).toBe(1);
   });
 
-  // "Previous" is 54.7 px and "Anterior" 52.7 px in Nunito SemiBold 14 (measured on web); a narrower column broke
-  // the header mid-word ("Anterio" / "r") at 390 px.
+  // A narrower column broke the header mid-word ("Anterio" / "r") at 390 px.
   it.each([
-    ['en-US', 'Previous'],
-    ['es-MX', 'Anterior'],
-  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word) => {
+    ['en-US', 'Previous', 'Set'],
+    ['es-MX', 'Anterior', 'Serie'],
+  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word, setWord) => {
     mockLocale = locale;
     setWidth(COMPACT_SET_ROW_WIDTH);
     await render(<SetHeader unit="kg" />);
@@ -357,12 +355,12 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     expect(header.props.numberOfLines).toBe(1);
     const previous = StyleSheet.flatten(header.props.style);
     expect(previous.minWidth).toBeGreaterThanOrEqual(58);
-    // Narrowest one-line row: window minus screen padding (2 × 24), card padding (2 × 16) and card border (2 × 2).
-    const row = COMPACT_SET_ROW_WIDTH - 48 - 32 - 4;
-    const index = StyleSheet.flatten(screen.getByText('#').props.style).width;
+    // Narrowest one-line row: window minus screen padding (2 × 16), card padding and border (2 × 14), row padding (2 × 6).
+    const row = COMPACT_SET_ROW_WIDTH - 32 - 28 - 12;
+    const index = StyleSheet.flatten(screen.getByText(setWord).props.style).width;
     const col = StyleSheet.flatten(screen.getByText('kg').props.style).minWidth;
-    const buttons = 44 + 4 + 44;
-    expect(index + previous.minWidth + 2 * col + buttons + 4 * 4).toBeLessThanOrEqual(row);
+    const check = 48;
+    expect(index + previous.minWidth + 2 * col + check + 4 * 8).toBeLessThanOrEqual(row);
   });
 
   it('wraps the controls, moves previous above them and drops the column header', async () => {
@@ -371,12 +369,12 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     await render(
       <>
         <SetHeader unit="kg" />
-        <SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />
+        <SetRow set={set} index={0} unit="kg" previous="60 kg × 8" handlers={handlers()} />
       </>,
     );
     // The header's columns no longer line up with wrapped controls; each field has its own visible label.
-    expect(screen.queryByText('#')).toBeNull();
-    expect(screen.getByText('Previous: 8 × 60 kg')).toBeTruthy();
+    expect(screen.queryByText('Set')).toBeNull();
+    expect(screen.getByText('Previous: 60 kg × 8')).toBeTruthy();
     // Visible labels, hidden from assistive tech (the inputs carry the full accessible names).
     expect(screen.getByText('kg', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Reps', { includeHiddenElements: true })).toBeTruthy();
@@ -387,14 +385,14 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     expect(StyleSheet.flatten(screen.getByLabelText('Set 1 Weight (kg)').props.style).width).toBeUndefined();
   });
 
-  it('keeps weight → reps → complete order and 44×44 targets', async () => {
+  it('keeps weight → reps → complete order and a 44×44 target', async () => {
     setWidth(195);
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const h = handlers();
     await render(<SetRow set={set} index={0} unit="kg" handlers={h} />);
-    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1|Remove set 1)/).map((n) => n.props.accessibilityLabel);
-    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1', 'Remove set 1']);
-    for (const name of ['Complete set 1', 'Remove set 1']) {
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1']);
+    for (const name of ['Complete set 1']) {
       const style = StyleSheet.flatten(screen.getByLabelText(name).props.style);
       expect(style.width).toBeGreaterThanOrEqual(44);
       expect(style.height).toBeGreaterThanOrEqual(44);
@@ -408,7 +406,8 @@ describe('LoggerScreen Spanish', () => {
   it('reads Terminar entrenamiento under es', async () => {
     mockLocale = 'es-MX';
     await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByLabelText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByText('Terminar')).toBeTruthy();
     expect(screen.getByLabelText('Completar serie 1')).toBeTruthy();
   });
 });
@@ -423,7 +422,7 @@ describe('LoggerScreen performance', () => {
     await act(async () => {
       jest.advanceTimersByTime(3000);
     });
-    expect(screen.getByText('Rest 0:57')).toBeTruthy();
+    expect(screen.getByText('Rest · 0:57')).toBeTruthy();
     // A committed set edit re-renders the logger with a new session snapshot.
     mockState.session = makeSession({ reps: 8 });
     await view.rerender(<LoggerScreen sessionId={SESSION_ID} />);
