@@ -582,6 +582,56 @@ Not run or not verifiable: native builds (O-13 Windows path length; O-06 iOS nee
 
 ---
 
+## Cream and sage redesign (2026-12-07)
+
+Branch `feat/redesign-cream-sage` (based on `ui/identity-slice`); decision D-37. Milestone: M7 (polish). The design handoff lives outside the repository and is not committed. Phone screens first, then the desktop layouts (`useIsDesktop`, width >= `layout.railBreakpoint`). Not pushed, no PR.
+
+| Commit | Subject |
+| --- | --- |
+| `ab05a61` | feat(theme): apply cream and sage tokens |
+| `21995f6` | feat(ui): restyle base components with cream and sage tokens |
+| `ecd7e5b` | feat(account): store the chosen coach and pet in account settings |
+| `f539e14` | feat(characters): three coaches and three pets with static SVG art |
+| `baf4ef6` | feat(team): choose the coach and the pet |
+| `f988e45` | feat(nav): tab bar with icon pills and desktop rail with team card |
+| `8c0a7a4` | feat(home): cream and sage home with pet card, streak and today card |
+| `5fb077f` | feat(workouts): extend a running rest timer by 15 seconds |
+| `d2e0df5` | feat(ui): overflow menu, caption text and lighter secondary button label |
+| `a8bc6f5` | feat(workouts): cream and sage logger with rest banner and collapsed exercises |
+| `08e3be1` | feat(summary): cream and sage summary with month calendar, reward rows and overflow menu |
+| `8dac1d7` | feat(celebration): sage full-screen celebration with kicker, halo, progress dots and warm continue |
+| `119b9db` | feat(workouts): cream and sage train tab with week strip, routine cards and coach offer |
+| `091997d` | feat(workouts): cream and sage routine editor with set steppers, expandable targets and saved toast |
+| `f0e263b` | refactor(ui): shared toast with the celebrating pet |
+| `8ecbe92` | feat(community): history tab with my private sessions and following feed as session post cards |
+| `5ec4269` | feat(coach): chat interface with example replies that routes program requests to drafts |
+| `30e3aa4` | feat(coach): cream and sage coach chat and draft review with week, changes and approve and activate |
+| `bf76487` | feat(progress): cream and sage progress with pet stage, weekly consistency chart, best set trend and records |
+| `dc813fe` | feat(progress): desktop grid with 12 weeks of consistency and inline exercise chips |
+| `0b0de49` | feat(home): desktop layout with header action, this week card and recent activity |
+| `e96343f` | test(progress): desktop layouts for home and progress |
+| `cbd4549` | feat(workouts): desktop training tab with wide week strip and routine grid |
+| `fced964` | feat(community): desktop history with a privacy and find people aside |
+| `176498e` | feat(coach): desktop chat with the proposal reviewed and approved in a side panel |
+| `d362929` | feat(workouts): desktop logger with time, progress and rest in a side panel; themed stack headers |
+| `04c6321` | feat(workouts): desktop summary in two columns; celebration confetti centered on wide screens |
+| `1f11e92` | fix(home): streak tile keeps the unit word whole on a 390 pt phone |
+| `cea63a4` | chore(i18n): drop messages no screen uses anymore |
+| `539d565` | feat(i18n): localized stack titles and workout history list |
+
+Checks at `539d565`, run in `app/` (repo at `C:/dev/gym`, outside OneDrive): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx jest --forceExit` 40 suites passed, 1 skipped; 372 tests passed, 11 skipped. Backend untouched in this round; backend suites not re-run.
+
+Browser pass (Playwright MCP on `npx expo start --web --port 8081` with the local stack):
+
+- 390 px: each phone screen was checked in the browser as it was built; Progress in light and dark.
+- 1440 px: Home (light and dark), Train, History (light and dark), Coach with the draft in the side panel, logger (Enter completes a set, rest timer in the side panel, dark), summary in two columns, Progress grid.
+- Phone regression check of Home, Train and History after the desktop work.
+- The coach service was not running: draft review and approval were checked with mocked `**/v1/coach/drafts**` routes, including the stale-draft error.
+
+Not run or not verifiable: native Android/iOS builds (O-13, O-06), devices, VoiceOver/TalkBack, 200 % text on every screen, the real coach service and Gemini. Secondary screens listed in D-37 are still English.
+
+---
+
 ## First concrete step
 
 All milestones are code-complete. The next step is the device checkpoint above (needs O-13 or an EAS/Linux build),
