@@ -451,4 +451,9 @@ export const es: Record<MessageKey, Message> = {
   'feed.findText': "Busca por nombre o usuario y sigue a quien quieras. Las cuentas privadas aprueban cada solicitud.",
   'coach.panelTitle': "Propuesta de {coach}",
   'coach.panelEmpty': "Cuando pidas un programa, la propuesta aparece aquí para que la revises, la edites y la apruebes.",
+  'logger.restLabel': "Descanso",
+  'logger.time': "Tiempo",
+  'logger.setsDoneLabel': "Series hechas",
+  'logger.keyEnter': "Enter en reps completa la serie",
+  'logger.keyTab': "Tab pasa entre peso y reps",
 };

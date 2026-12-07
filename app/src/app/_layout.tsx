@@ -5,18 +5,29 @@ import {
   Nunito_900Black,
 } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AlertHost } from '@/components/alert-host';
 import { RepositoriesProvider } from '@/db/repositories-context';
+import { palette } from '@/design/tokens';
 import { AccountProvider, useAccount } from '@/features/account/account-provider';
 import { useT } from '@/i18n';
 import { QueryProvider } from '@/services/query-provider';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Stack headers and screen backgrounds use the cream and sage palette instead of the stock white and black. */
+function navigationTheme(scheme: 'light' | 'dark'): Theme {
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const p = palette[scheme];
+  return {
+    ...base,
+    colors: { ...base.colors, primary: p.brand, background: p.background, card: p.backgroundElement, text: p.text, border: p.border },
+  };
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -30,7 +41,7 @@ export default function RootLayout() {
   const fontsSettled = fontsLoaded || fontError != null;
   if (!fontsSettled) return null;
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={navigationTheme(colorScheme === 'dark' ? 'dark' : 'light')}>
       <QueryProvider>
         <AccountProvider>
           <RepositoriesProvider>

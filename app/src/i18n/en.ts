@@ -452,6 +452,11 @@ export const en = {
   'feed.findText': "Search by name or username and follow whoever you like. Private accounts approve each request.",
   'coach.panelTitle': "{coach}'s proposal",
   'coach.panelEmpty': "When you ask for a program, the proposal shows up here so you can review, edit and approve it.",
+  'logger.restLabel': "Rest",
+  'logger.time': "Time",
+  'logger.setsDoneLabel': "Sets done",
+  'logger.keyEnter': "Enter in reps completes the set",
+  'logger.keyTab': "Tab moves between weight and reps",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

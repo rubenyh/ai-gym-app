@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, TextField } from '@/components/form';
@@ -13,6 +13,7 @@ import type { PreviousResult, RestTimer } from '@/domain/repositories';
 import { formatWeight, type WeightUnit } from '@/domain/units';
 import { haptic } from '@/design/haptics';
 import { borderWidth, radii } from '@/design/tokens';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 import { ExercisePicker } from '@/features/catalog/catalog-screen';
 import { useT, type Translate } from '@/i18n';
@@ -42,28 +43,77 @@ export function previousSetText(prev: PreviousResult | null, setIndex: number, u
  * Rest countdown from the persisted deadline: recomputed from the wall clock, so it survives restarts.
  * Owns its 1 s ticker so only this banner re-renders each second, never the set list.
  */
-export function RestTimerBanner({ timer, onDismiss, onExtend }: { timer: RestTimer; onDismiss: () => void; onExtend: () => void }) {
+export function RestTimerBanner({
+  timer,
+  onDismiss,
+  onExtend,
+  panel = false,
+}: {
+  timer: RestTimer;
+  onDismiss: () => void;
+  onExtend: () => void;
+  /** Desktop side panel: big countdown with the buttons below. */
+  panel?: boolean;
+}) {
   if (!timer) return null;
-  return <RestCountdown endsAt={timer.endsAt} durationSeconds={timer.durationSeconds} onDismiss={onDismiss} onExtend={onExtend} />;
+  return <RestCountdown endsAt={timer.endsAt} durationSeconds={timer.durationSeconds} onDismiss={onDismiss} onExtend={onExtend} panel={panel} />;
 }
 
 /** Elapsed workout time; isolated ticker (see RestTimerBanner). */
-export function ElapsedClock({ startedAt }: { startedAt: string }) {
+export function ElapsedClock({ startedAt, large = false }: { startedAt: string; large?: boolean }) {
   const t = useT();
   const text = formatClock(useNow() - Date.parse(startedAt));
   return (
-    <ThemedText type="number" accessibilityLabel={t('logger.elapsed', { time: text })} style={styles.clock}>
+    <ThemedText type="number" accessibilityLabel={t('logger.elapsed', { time: text })} style={[styles.clock, large && styles.clockLarge]}>
       {text}
     </ThemedText>
   );
 }
 
-function RestCountdown({ endsAt, durationSeconds, onDismiss, onExtend }: { endsAt: string; durationSeconds: number; onDismiss: () => void; onExtend: () => void }) {
+function RestCountdown({
+  endsAt,
+  durationSeconds,
+  onDismiss,
+  onExtend,
+  panel,
+}: {
+  endsAt: string;
+  durationSeconds: number;
+  onDismiss: () => void;
+  onExtend: () => void;
+  panel: boolean;
+}) {
   const t = useT();
   const theme = useTheme();
   const remaining = Date.parse(endsAt) - useNow();
   const running = remaining > 0;
   const elapsed = durationSeconds > 0 ? Math.min(1, Math.max(0, 1 - remaining / (durationSeconds * 1000))) : 1;
+  if (panel)
+    return (
+      <View style={[styles.panelCard, { backgroundColor: theme.brandSoft, borderColor: theme.brandSoftBorder }]}>
+        <ThemedText style={[styles.panelLabel, { color: theme.brand }]}>{t('logger.restLabel')}</ThemedText>
+        <ThemedText accessibilityRole="timer" style={[styles.panelBig, { color: theme.brand }]}>
+          {running ? formatClock(remaining) : t('logger.restComplete')}
+        </ThemedText>
+        <View style={[styles.restTrack, { backgroundColor: theme.track }]}>
+          <View style={[styles.restFill, { width: `${elapsed * 100}%`, backgroundColor: theme.brand }]} />
+        </View>
+        <View style={styles.panelRow}>
+          {running ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('logger.extendRestA11y')}
+              onPress={onExtend}
+              style={[styles.restButton, styles.flex, { borderColor: theme.brandSoftBorder, backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={styles.restButtonText}>{t('logger.extendRest')}</ThemedText>
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('logger.dismissRest')} onPress={onDismiss} style={[styles.restButton, styles.flex]}>
+            <ThemedText style={[styles.restButtonText, { color: theme.brand }]}>{t('logger.skip')}</ThemedText>
+          </Pressable>
+        </View>
+      </View>
+    );
   return (
     <View style={[styles.rest, { backgroundColor: theme.brandSoft, borderColor: theme.brandSoftBorder }]}>
       <View style={styles.restBody}>
@@ -96,6 +146,7 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
   const theme = useTheme();
   const repos = useRepositories();
   const unit = useWeightUnit();
+  const desktop = useIsDesktop();
   const [picking, setPicking] = useState(false);
   // The exercise the user is working on. Null until they touch one: then the first unfinished exercise is open.
   const [openId, setOpenId] = useState<string | null>(null);
@@ -160,32 +211,57 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
   const openIndex = open ? exercises.indexOf(open) : -1;
   // "Next": the first unfinished exercise after the open one.
   const next = exercises.find((e, i) => i > openIndex && e.sets.some((x) => !x.completed));
+  const totalSets = exercises.reduce((n, e) => n + e.sets.length, 0);
+  const doneSets = exercises.reduce((n, e) => n + e.sets.filter((x) => x.completed).length, 0);
+  const rest = (
+    <RestTimerBanner
+      timer={timerForThis}
+      onDismiss={() => run(() => repos.sessions.clearRestTimer())}
+      onExtend={() => run(() => repos.sessions.extendRestTimer(15))}
+      panel={desktop}
+    />
+  );
+  const discardButton = (
+    <PressableButton
+      variant="ghost"
+      label={t('logger.discardWorkout')}
+      onPress={() =>
+        confirmDestructive(
+          t('logger.discardTitle'),
+          t('logger.discardBody'),
+          t('logger.discard'),
+          () =>
+            run(() => {
+              repos.sessions.discard(sessionId);
+              router.back();
+            }),
+          t('logger.cancel'),
+        )
+      }
+    />
+  );
 
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['bottom', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <SafeAreaView style={[styles.flex, desktop && styles.desktopRow]} edges={['bottom', 'left', 'right']}>
+        <ScrollView style={desktop ? styles.desktopMain : undefined} contentContainerStyle={desktop ? styles.contentDesktop : styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <ThemedText accessibilityRole="header" style={styles.title}>
+              <ThemedText accessibilityRole="header" style={[styles.title, desktop && styles.titleDesktop]}>
                 {session.name}
               </ThemedText>
-              {/* Fixed one-line slot: the sync state must not move the sets below when it changes. */}
+              {/* Fixed one-line slot: the sync state must not move the sets below when it changes. Desktop shows it in the panel. */}
               {session.conflict ? (
                 <SyncBadge meta={session} />
-              ) : (
+              ) : desktop ? null : (
                 <ThemedText type="small" themeColor="textSecondary">
                   {t('logger.savedLocal')}
                 </ThemedText>
               )}
             </View>
-            <ElapsedClock startedAt={session.startedAt} />
+            {desktop ? null : <ElapsedClock startedAt={session.startedAt} />}
           </View>
-          <RestTimerBanner
-            timer={timerForThis}
-            onDismiss={() => run(() => repos.sessions.clearRestTimer())}
-            onExtend={() => run(() => repos.sessions.extendRestTimer(15))}
-          />
+          {desktop ? null : rest}
 
           {exercises.length === 0 ? <ThemedText themeColor="textSecondary">{t('logger.noExercises')}</ThemedText> : null}
           {exercises.map((ex, i) => {
@@ -312,33 +388,57 @@ export function LoggerScreen({ sessionId }: { sessionId: string }) {
           })}
 
           <ExercisePicker visible={picking} onClose={() => setPicking(false)} onSelect={(e) => run(() => repos.sessions.addExercise(sessionId, e.key))} />
+          {desktop ? <PressableButton variant="secondary" label={t('logger.addExercise')} onPress={() => setPicking(true)} /> : null}
           <NotesField key={session.notes} label={t('logger.workoutNotes')} value={session.notes} onCommit={(notes) => run(() => repos.sessions.setNotes(sessionId, notes))} />
-          <PressableButton
-            variant="ghost"
-            label={t('logger.discardWorkout')}
-            onPress={() =>
-              confirmDestructive(
-                t('logger.discardTitle'),
-                t('logger.discardBody'),
-                t('logger.discard'),
-                () =>
-                  run(() => {
-                    repos.sessions.discard(sessionId);
-                    router.back();
-                  }),
-                t('logger.cancel'),
-              )
-            }
-          />
+          {desktop ? null : discardButton}
         </ScrollView>
-        <View style={[styles.footer, { backgroundColor: theme.backgroundElement, borderTopColor: theme.border }]}>
-          <View style={styles.footerSecondary}>
-            <PressableButton variant="secondary" label={t('logger.addExercise')} onPress={() => setPicking(true)} />
+        {desktop ? (
+          <ScrollView style={styles.aside} contentContainerStyle={styles.asideContent}>
+            <View style={[styles.panelCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+              <ThemedText themeColor="textSecondary" style={styles.panelLabel}>
+                {t('logger.time')}
+              </ThemedText>
+              <ElapsedClock startedAt={session.startedAt} large />
+              <ThemedText themeColor="textSecondary" style={styles.meta}>
+                {t('logger.savedLocal')}
+              </ThemedText>
+              <View style={styles.panelRow}>
+                <ThemedText style={[styles.meta, styles.flex]}>{t('logger.setsDoneLabel')}</ThemedText>
+                <ThemedText style={[styles.meta, styles.nums]}>{t('logger.setsDone', { done: doneSets, total: totalSets })}</ThemedText>
+              </View>
+              <View
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel={t('logger.setsDone', { done: doneSets, total: totalSets })}
+                accessibilityValue={{ min: 0, max: Math.max(1, totalSets), now: doneSets }}
+                style={[styles.restTrack, { backgroundColor: theme.track }]}>
+                <View style={[styles.restFill, { width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%`, backgroundColor: theme.brand }]} />
+              </View>
+            </View>
+            {rest}
+            {Platform.OS === 'web' ? (
+              <View style={[styles.panelCard, { borderColor: theme.border }]}>
+                <ThemedText themeColor="textSecondary" style={styles.meta}>
+                  {t('logger.keyEnter')}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" style={styles.meta}>
+                  {t('logger.keyTab')}
+                </ThemedText>
+              </View>
+            ) : null}
+            <PressableButton size="lg" label={t('logger.finish')} onPress={finish} />
+            {discardButton}
+          </ScrollView>
+        ) : (
+          <View style={[styles.footer, { backgroundColor: theme.backgroundElement, borderTopColor: theme.border }]}>
+            <View style={styles.footerSecondary}>
+              <PressableButton variant="secondary" label={t('logger.addExercise')} onPress={() => setPicking(true)} />
+            </View>
+            <View style={styles.footerPrimary}>
+              <PressableButton label={t('logger.finishShort')} accessibilityLabel={t('logger.finish')} onPress={finish} />
+            </View>
           </View>
-          <View style={styles.footerPrimary}>
-            <PressableButton label={t('logger.finishShort')} accessibilityLabel={t('logger.finish')} onPress={finish} />
-          </View>
-        </View>
+        )}
       </SafeAreaView>
     </ThemedView>
   );
@@ -351,6 +451,18 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, minWidth: 0 },
   title: { fontFamily: 'Nunito_900Black', fontSize: 20, lineHeight: 26 },
   clock: { fontFamily: 'Nunito_900Black', fontSize: 20, lineHeight: 26 },
+  clockLarge: { fontSize: 40, lineHeight: 48 },
+  titleDesktop: { fontSize: 30, lineHeight: 38 },
+  desktopRow: { flexDirection: 'row', justifyContent: 'center', gap: 28, paddingHorizontal: 40 },
+  desktopMain: { flex: 1, maxWidth: 740 },
+  contentDesktop: { gap: 14, paddingTop: 32, paddingBottom: 32 },
+  aside: { width: 330, flexGrow: 0 },
+  asideContent: { gap: 14, paddingTop: 32, paddingBottom: 32 },
+  panelCard: { gap: 8, padding: 18, borderRadius: 22, borderWidth },
+  panelLabel: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, lineHeight: 18 },
+  panelBig: { fontFamily: 'Nunito_900Black', fontSize: 34, lineHeight: 42, fontVariant: ['tabular-nums'] },
+  panelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nums: { fontVariant: ['tabular-nums'] },
   rest: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingRight: 10, paddingLeft: 14, borderRadius: 16, borderWidth },
   restBody: { flex: 1, gap: 6 },
   restText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14, lineHeight: 20, fontVariant: ['tabular-nums'] },
