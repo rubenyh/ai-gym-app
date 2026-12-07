@@ -92,13 +92,13 @@ jest.mock('@/db/repositories-context', () => ({
   useLocalQuery: (read: (r: unknown) => unknown) => read(mockRepos),
 }));
 jest.mock('@/features/account/account-provider', () => ({
-  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit } } } }),
+  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit }, profile: { displayName: '' } } } }),
 }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
 jest.mock('@/features/progress/summary-rewards', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
-  return { SummaryRewards: () => <View testID="summary-rewards" /> };
+  return { SummaryRewards: () => <View testID="summary-rewards" />, SummaryCharacters: () => <View testID="summary-characters" /> };
 });
 let mockLocale = 'en-US';
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
@@ -493,73 +493,37 @@ function finishedSession(name = 'Push day'): SessionDoc {
 }
 
 describe('SummaryScreen', () => {
-  it('lists completed exercises and sets in the user unit, skipping uncompleted sets, names wrapping in full', async () => {
-    const doc = finishedSession();
-    const exercise = doc.exercises[0];
-    exercise.exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
-    exercise.sets.push({ ...exercise.sets[0], id: '44444444-4444-4444-8444-444444444444', position: 1, completed: false, completedAt: null, reps: 3 });
-    mockState.session = doc;
-    mockState.unit = 'lb';
-    await render(<SummaryScreen sessionId={SESSION_ID} />);
-    const name = screen.getByRole('header', { name: exercise.exerciseName });
-    expect(name.props.numberOfLines).toBeUndefined();
-    expect(screen.getByText(/^Set 1: 8 reps × \d+(\.\d+)? lb$/)).toBeTruthy();
-    expect(screen.queryByText(/^Set 2:/)).toBeNull();
-  });
-
-
-  it('reads header, stat tiles, rewards, then Done before the secondary actions', async () => {
+  it('reads characters, greeting, stat tiles, rewards, then Done; other actions sit in the menu', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByRole('header', { name: 'Push day' })).toBeTruthy();
-    expect(screen.getByText('Duration')).toBeTruthy();
-    expect(screen.getByText('45:00')).toBeTruthy();
-    expect(screen.getByText('Volume')).toBeTruthy();
-    expect(screen.getByText('Sets')).toBeTruthy();
-    expect(screen.getByText('1')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Completed exercises' })).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Bench press' })).toBeTruthy();
-    expect(screen.getByText('Set 1: 8 reps × 60 kg')).toBeTruthy();
+    expect(screen.getByTestId('summary-characters')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Great work!' })).toBeTruthy();
+    expect(screen.getByText(/^Push day · /)).toBeTruthy();
+    expect(screen.getByLabelText('Duration: 45 min')).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
     expect(screen.getByTestId('summary-rewards')).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Done',
-      'Save as routine',
-      'Edit workout',
-      'Publish to community',
-    ]);
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['More options', 'Done']);
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(router.navigate).toHaveBeenCalledWith('/');
   });
 
-  it('translates the per-set line under es-MX', async () => {
-    mockLocale = 'es-MX';
+  it('keeps the long volume unit on its own line', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Serie 1: 8 reps × 60 kg')).toBeTruthy();
-  });
-
-  it('shows the volume with a small inline unit on one line', async () => {
-    mockState.session = finishedSession();
-    await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText(' kg·reps')).toBeTruthy();
+    expect(screen.getByText('kg·reps')).toBeTruthy();
     expect(screen.getByLabelText(/480 kg·reps$/)).toBeTruthy();
   });
 
-  it('wraps a long Spanish title and labels every action in Spanish', async () => {
+  it('wraps a long Spanish title and saves it as a routine from the menu', async () => {
     mockLocale = 'es-MX';
     const name = 'Entrenamiento de pierna completo con sentadilla frontal y peso muerto rumano';
     mockState.session = finishedSession(name);
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByRole('header', { name }).props.numberOfLines).toBeUndefined();
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Listo',
-      'Guardar como rutina',
-      'Editar entrenamiento',
-      'Publicar en la comunidad',
-    ]);
+    expect(screen.getByText(new RegExp(`^${name} · `)).props.numberOfLines).toBeUndefined();
     expect(screen.getByText('Duración')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Ejercicios completados' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar como rutina' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Más opciones' }));
+    for (const item of ['Guardar como rutina', 'Editar entrenamiento', 'Ver en tu historial', 'Publicar en la comunidad']) expect(screen.getByText(item)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Guardar como rutina'));
     expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
     expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();
   });

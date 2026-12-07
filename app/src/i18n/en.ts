@@ -193,6 +193,23 @@ export const en = {
   'logger.restNow': "Start rest ({time})",
   'menu.close': "Close menu",
   'menu.cancel': "Cancel",
+  'summary.greeting': "Great work, {name}!",
+  'summary.greetingNoName': "Great work!",
+  'summary.more': "More options",
+  'summary.history': "View in your history",
+  'summary.minutes': "min",
+  'summary.weekDone': "Week done: {days} of {target} days",
+  'summary.weekSoFar': "This week: {days} of {target} days",
+  'summary.streak': { one: "Streak: {count} week", other: "Streak: {count} weeks" },
+  'summary.confirming': "confirming…",
+  'summary.confirmed': "confirmed",
+  'calendar.label': "{month} calendar",
+  'calendar.trainedDays': "you trained on {days}",
+  'calendar.none': "no workouts",
+  'calendar.weeksDone': { one: "{count} week done", other: "{count} weeks done" },
+  'calendar.trained': "Trained",
+  'calendar.today': "Today",
+  'calendar.weekDone': "Week done",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

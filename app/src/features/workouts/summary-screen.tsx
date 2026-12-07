@@ -1,17 +1,21 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FormMessage, TextField } from '@/components/form';
-import { PressableButton, StatTile } from '@/components/ui';
+import { FormMessage } from '@/components/form';
+import { OverflowMenu, PressableButton, StatTile } from '@/components/ui';
 import { Card, Screen, SectionTitle } from '@/components/ui/layout';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { ThemedView } from '@/components/themed-view';
 import { useLocalQuery, useRepositories } from '@/db/repositories-context';
 import type { SessionDoc } from '@/domain/contracts';
-import { SummaryRewards } from '@/features/progress/summary-rewards';
+import { borderWidth } from '@/design/tokens';
+import { useAccount } from '@/features/account/account-provider';
+import { SummaryCharacters, SummaryRewards } from '@/features/progress/summary-rewards';
 import { formatVolume, formatVolumeValue, formatWeight, volumeUnit, type WeightUnit } from '@/domain/units';
-import { useT, type Translate } from '@/i18n';
+import { useTheme } from '@/hooks/use-theme';
+import { useLocale, useT, type Translate } from '@/i18n';
 
 import { errorMessage, formatClock, sessionStats, SyncBadge, useWeightUnit } from './common';
 
@@ -72,15 +76,18 @@ export function publishHref(sessionId: string) {
 }
 
 /**
- * Post-finish summary (SESSION-04): totals, XP counting up, new PRs, celebrating characters, then actions.
- * Confirmed celebrations open over it (mounted in SummaryRewards). Publishing is offered, never automatic.
+ * Post-finish summary (SESSION-04): celebrating characters, totals, the month with the week streak, XP and new PRs
+ * (provisional until confirmed), then "Done". Other actions live in the ⋯ menu. Confirmed celebrations open over
+ * it (mounted in SummaryRewards). Publishing is offered, never automatic.
  */
 export function SummaryScreen({ sessionId }: { sessionId: string }) {
   const t = useT();
+  const locale = useLocale();
+  const theme = useTheme();
   const repos = useRepositories();
   const unit = useWeightUnit();
+  const { state } = useAccount();
   const session = useLocalQuery((r) => r.sessions.get(sessionId), [sessionId]);
-  const [routineName, setRoutineName] = useState(session?.name ?? '');
   const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
   const done = () => router.navigate('/');
 
@@ -94,8 +101,7 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
   }
 
   function saveRoutine() {
-    const name = routineName.trim();
-    if (!name) return setMessage({ text: t('summary.enterRoutineName'), tone: 'error' });
+    const name = session!.name.trim();
     try {
       repos.routines.createFromSession(sessionId, name);
       setMessage({ text: t('summary.savedRoutine', { name }), tone: 'info' });
@@ -105,38 +111,58 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
   }
 
   const stats = sessionStats(session);
+  const name = state.kind === 'ready' ? state.account.profile.displayName : '';
+  const date = session.completedAt
+    ? new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short', timeZone: session.timezone }).format(new Date(session.completedAt)).replace(',', '').replace('.', '')
+    : null;
   return (
-    <Screen>
-      <ThemedText type="subtitle" accessibilityRole="header" testID="summary-title">
-        {session.name}
-      </ThemedText>
-      <SyncBadge meta={session} />
-      <View style={styles.tiles}>
-        <StatTile label={t('summary.duration')} value={formatClock(stats.durationMs)} />
-        {/* Unit on its own line: "855 kg·reps" broke mid-word ("kg·re / ps") in a 390 px tile. */}
-        <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} unit={volumeUnit(unit)} />
-        <StatTile label={t('summary.sets')} value={String(stats.sets)} />
-      </View>
-      <ThemedText type="smallBold" accessibilityRole="header">
-        {t('summary.exercises')}
-      </ThemedText>
-      <CompletedExercises session={session} unit={unit} />
-      <SummaryRewards sessionId={sessionId} />
-
-      <PressableButton size="lg" label={t('summary.done')} onPress={done} testID="summary-done" />
-      <TextField label={t('summary.routineName')} value={routineName} onChangeText={setRoutineName} maxLength={100} />
-      <PressableButton label={t('summary.saveRoutine')} variant="secondary" onPress={saveRoutine} />
-      <FormMessage text={message?.text} tone={message?.tone} />
-      <PressableButton
-        label={t('summary.edit')}
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/training/history/[id]', params: { id: sessionId } })}
-      />
-      <PressableButton label={t('summary.publish')} variant="secondary" onPress={() => router.push(publishHref(sessionId))} />
-    </Screen>
+    <ThemedView style={styles.flex}>
+      <SafeAreaView style={styles.flex} edges={['bottom', 'left', 'right']}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.header}>
+            <SummaryCharacters />
+            <View style={styles.headerText}>
+              <ThemedText accessibilityRole="header" testID="summary-title" style={styles.title}>
+                {name ? t('summary.greeting', { name }) : t('summary.greetingNoName')}
+              </ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.subtitle}>
+                {[session.name, date].filter(Boolean).join(' · ')}
+              </ThemedText>
+            </View>
+            <OverflowMenu
+              accessibilityLabel={t('summary.more')}
+              items={[
+                { label: t('summary.saveRoutine'), onPress: saveRoutine },
+                { label: t('summary.edit'), onPress: () => router.push({ pathname: '/training/history/[id]', params: { id: sessionId } }) },
+                { label: t('summary.history'), onPress: () => router.push('/training/history') },
+                { label: t('summary.publish'), onPress: () => router.push(publishHref(sessionId)) },
+              ]}
+            />
+          </View>
+          <SyncBadge meta={session} />
+          <FormMessage text={message?.text} tone={message?.tone} />
+          <View style={styles.tiles}>
+            <StatTile label={t('summary.duration')} value={String(Math.max(1, Math.round(stats.durationMs / 60_000)))} unit={t('summary.minutes')} />
+            <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} unit={volumeUnit(unit)} unitBelow />
+            <StatTile label={t('summary.sets')} value={String(stats.sets)} />
+          </View>
+          <SummaryRewards sessionId={sessionId} />
+        </ScrollView>
+        <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+          <PressableButton size="lg" label={t('summary.done')} onPress={done} testID="summary-done" />
+        </View>
+      </SafeAreaView>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  flex: { flex: 1 },
+  content: { gap: 12, padding: 20, paddingTop: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerText: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontFamily: 'Nunito_900Black', fontSize: 22, lineHeight: 27 },
+  subtitle: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
+  tiles: { flexDirection: 'row', gap: 10 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, borderTopWidth: borderWidth },
 });

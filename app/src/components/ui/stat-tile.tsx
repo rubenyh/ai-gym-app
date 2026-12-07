@@ -4,8 +4,8 @@ import { ThemedText } from '@/components/themed-text';
 import { borderWidth, layout, typography } from '@/design/tokens';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Caption label over a tabular number (20 phone / 30 desktop) with a small unit; the number never wraps. */
-export function StatTile({ label, value, unit }: { label: string; value: string; unit?: string }) {
+/** Caption label over a tabular number (20 phone / 30 desktop) with a small unit (inline, or below when long); the number never wraps. */
+export function StatTile({ label, value, unit, unitBelow = false }: { label: string; value: string; unit?: string; unitBelow?: boolean }) {
   const theme = useTheme();
   const desktop = useWindowDimensions().width >= layout.railBreakpoint;
   const size = desktop ? { fontSize: 30, lineHeight: 36 } : { fontSize: 20, lineHeight: 26 };
@@ -19,8 +19,14 @@ export function StatTile({ label, value, unit }: { label: string; value: string;
       </ThemedText>
       <ThemedText style={[styles.value, size]} numberOfLines={1}>
         {value}
-        {unit ? <ThemedText style={styles.unit}> {unit}</ThemedText> : null}
+        {unit && !unitBelow ? <ThemedText style={styles.unit}> {unit}</ThemedText> : null}
       </ThemedText>
+      {/* A long unit ("kg·reps") gets its own line: inline it would cut the number in a 390 px tile. */}
+      {unit && unitBelow ? (
+        <ThemedText style={[styles.unit, { color: theme.textSecondary }]} numberOfLines={1}>
+          {unit}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

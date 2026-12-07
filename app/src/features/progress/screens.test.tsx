@@ -7,7 +7,7 @@ import { sessionFixture } from '@/domain/fixtures';
 import { BodyWeightScreen } from './body-weight-screen';
 import { HomeScreen } from './home-screen';
 import { ProgressScreen } from './progress-screen';
-import { SummaryRewards } from './summary-rewards';
+import { SummaryCharacters, SummaryRewards } from './summary-rewards';
 import { ALL_HISTORY, useProgressData } from './use-progress-data';
 
 let mockSummary: RewardSummary | null = null;
@@ -158,7 +158,7 @@ describe('progress screens', () => {
 
   it('fires the summary pet celebrate trigger once after mount, and still renders the static art', async () => {
     mockPetSignals.length = 0;
-    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    await render(<SummaryCharacters />);
     expect(mockPetSignals).toContain(1);
     expect(mockPetSignals.filter((n) => n > 1)).toHaveLength(0);
     expect(screen.getByTestId('pet-static')).toBeTruthy();
@@ -175,7 +175,7 @@ describe('progress screens', () => {
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
     const prs = screen.getAllByTestId('summary-pr');
     expect(prs.length).toBeGreaterThan(0);
-    expect(prs.map((p) => [p.props.children].flat().join('')).join(' ')).toContain('Pending sync');
+    expect(prs.map((p) => p.props.accessibilityLabel).join(' ')).toContain('confirming…');
   });
 
   it('Home shows provisional XP labelled pending and starts an empty workout', async () => {
@@ -215,8 +215,14 @@ describe('progress screens', () => {
 
   it('SummaryRewards shows the final +100 XP with the pending label under reduced motion', async () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
-    await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).toBe('+100 XP · Pending sync');
+    await render(
+      <>
+        <SummaryCharacters />
+        <SummaryRewards sessionId={sessionFixture.id} />
+      </>,
+    );
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirming…');
+    expect(screen.getByText('+100 XP')).toBeTruthy();
     expect(screen.getByLabelText(/^Roco, stage/)).toBeTruthy();
     expect(screen.getByLabelText('Marco')).toBeTruthy();
   });
@@ -226,12 +232,12 @@ describe('progress screens', () => {
     try {
       mockLocale = 'es-MX';
       await render(<SummaryRewards sessionId={sessionFixture.id} />);
-      const label = 'Pendiente de sincronizar';
-      expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe(`+100 XP · ${label}`);
+      expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirmando…');
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });
-      expect(screen.getByTestId('summary-xp').props.children.join('')).toBe(`+100 XP · ${label}`);
+      expect(screen.getByText('+100 XP')).toBeTruthy();
+      expect(screen.getByText('confirmando…')).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
@@ -239,7 +245,7 @@ describe('progress screens', () => {
 
   it('SummaryRewards clears the pending label once the server awarded the session', async () => {
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).toContain('Pending sync');
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toContain('confirming…');
     mockSummary = {
       ruleVersion: 1,
       totalXp: 100,
@@ -252,7 +258,7 @@ describe('progress screens', () => {
       awardedSessionIds: [sessionFixture.id],
     };
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).not.toContain('Pending');
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirmed');
   });
 
   it('Progress renders history, records and volume with a unit label', async () => {
