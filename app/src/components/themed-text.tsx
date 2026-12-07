@@ -16,7 +16,7 @@ export function useAccentColors() {
 }
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'heading' | 'number' | 'link' | 'linkPrimary' | 'code';
+  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'heading' | 'number' | 'caption' | 'link' | 'linkPrimary' | 'code';
   themeColor?: ThemeColor;
 };
 
@@ -36,6 +36,7 @@ const styles = StyleSheet.create({
   subtitle: typography.title,
   heading: typography.heading,
   number: typography.number,
+  caption: typography.caption,
   link: { ...typography.smallStrong, lineHeight: 30 },
   linkPrimary: { ...typography.smallStrong, lineHeight: 30 },
   code: {

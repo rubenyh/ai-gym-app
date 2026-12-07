@@ -111,7 +111,7 @@ export function PressableButton({
         ]}>
         {busy ? <ActivityIndicator color={textColor} /> : icon}
         {busy ? null : (
-          <ThemedText style={[styles.label, { color: textColor }]}>
+          <ThemedText style={[styles.label, variant === 'secondary' && styles.secondaryLabel, { color: textColor }]}>
             {label}
           </ThemedText>
         )}
@@ -123,6 +123,7 @@ export function PressableButton({
 const styles = StyleSheet.create({
   root: { alignSelf: 'stretch', overflow: 'visible' },
   ledge: { position: 'absolute', top: ledge, bottom: 0, left: 0, right: 0 },
-  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
   label: { fontFamily: 'Nunito_900Black', fontSize: 17, lineHeight: 22, textAlign: 'center', flexShrink: 1 },
+  secondaryLabel: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 20 },
 });
