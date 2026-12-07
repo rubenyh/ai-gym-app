@@ -446,6 +446,10 @@ export const en = {
   'workouts.restDay': "Rest",
   'workouts.start': "Start",
   'workouts.editShort': "Edit",
+  'feed.privateTitle': "Your sessions are private",
+  'feed.privateText': "Only you see them until you choose \"Publish\". Your body weight and your coach data are never published.",
+  'feed.findTitle': "Find people",
+  'feed.findText': "Search by name or username and follow whoever you like. Private accounts approve each request.",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

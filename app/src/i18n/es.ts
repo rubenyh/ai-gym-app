@@ -445,4 +445,8 @@ export const es: Record<MessageKey, Message> = {
   'workouts.restDay': "Descanso",
   'workouts.start': "Empezar",
   'workouts.editShort': "Editar",
+  'feed.privateTitle': "Tus sesiones son privadas",
+  'feed.privateText': "Solo tú las ves hasta que eliges \"Publicar\". Tu peso corporal y tus datos del coach nunca se publican.",
+  'feed.findTitle': "Encuentra personas",
+  'feed.findText': "Busca por nombre o usuario y sigue a quien quieras. Las cuentas privadas aprueban cada solicitud.",
 };

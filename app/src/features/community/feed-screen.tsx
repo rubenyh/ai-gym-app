@@ -16,6 +16,7 @@ import { petStageForLevel } from '@/features/gamification/rules';
 import { localDateIn } from '@/features/progress/calc/dates';
 import { readHistoryPages } from '@/features/workouts/history-screen';
 import { publishHref } from '@/features/workouts/summary-screen';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale, useT } from '@/i18n';
 
@@ -37,6 +38,7 @@ export function FeedScreen() {
   const t = useT();
   const locale = useLocale();
   const theme = useTheme();
+  const desktop = useIsDesktop();
   const repos = useRepositories();
   const qc = useQueryClient();
   const { userId, unit, displayName } = useMe();
@@ -141,7 +143,8 @@ export function FeedScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={[styles.flex, desktop && styles.desktopRow]} edges={['top', 'left', 'right']}>
+        <View style={desktop ? styles.column : styles.flex}>
         <FlatList
           data={isMine ? mine : following}
           keyExtractor={(item) => item.key}
@@ -189,6 +192,33 @@ export function FeedScreen() {
           }
           renderItem={({ item }) => <SessionPostCard model={item} unit={unit} />}
         />
+        </View>
+        {desktop ? (
+          <View style={styles.aside}>
+            <View style={[styles.asideCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+              <View style={styles.asideTitleRow}>
+                <Icon name="lock" size={18} color={theme.brand} />
+                <ThemedText style={styles.asideTitle}>{t('feed.privateTitle')}</ThemedText>
+              </View>
+              <ThemedText themeColor="textSecondary" style={styles.asideText}>
+                {t('feed.privateText')}
+              </ThemedText>
+            </View>
+            <View style={[styles.asideCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+              <ThemedText style={styles.asideTitle}>{t('feed.findTitle')}</ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.asideText}>
+                {t('feed.findText')}
+              </ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/social/search')}
+                style={[styles.asideButton, { borderColor: theme.brand }]}>
+                <Icon name="search" size={18} color={theme.brand} />
+                <ThemedText style={[styles.asideButtonText, { color: theme.brand }]}>{t('feed.search')}</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {toast ? <Toast text={toast} bottom={128} /> : null}
       </SafeAreaView>
     </ThemedView>
@@ -202,5 +232,14 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   title: { fontFamily: 'Nunito_900Black', fontSize: 28, lineHeight: 34 },
   buttons: { flexDirection: 'row', gap: 8 },
+  desktopRow: { flexDirection: 'row', justifyContent: 'center', gap: 32, paddingHorizontal: 40 },
+  column: { flex: 1, maxWidth: 620 },
+  aside: { width: 300, gap: 16, paddingTop: 78 },
+  asideCard: { gap: 10, padding: 18, borderRadius: 22, borderWidth },
+  asideTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  asideTitle: { fontFamily: 'Nunito_900Black', fontSize: 16, lineHeight: 22 },
+  asideText: { fontFamily: 'Nunito_600SemiBold', fontSize: 14, lineHeight: 20 },
+  asideButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: minTouchTarget, borderRadius: 12, borderWidth },
+  asideButtonText: { fontFamily: 'Nunito_900Black', fontSize: 14, lineHeight: 20 },
   round: { width: minTouchTarget, height: minTouchTarget, borderRadius: 22, borderWidth, alignItems: 'center', justifyContent: 'center' },
 });
