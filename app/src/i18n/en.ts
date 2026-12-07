@@ -210,6 +210,16 @@ export const en = {
   'calendar.trained': "Trained",
   'calendar.today': "Today",
   'calendar.weekDone': "Week done",
+  'celebrate.kicker.level': "Level up",
+  'celebrate.kicker.pet': "New stage",
+  'celebrate.kicker.badge': "New badge",
+  'celebrate.kicker.week': "This week",
+  'celebrate.body.levelNext': "{pet} becomes {name} at level {level}.",
+  'celebrate.body.levelTop': "{pet} is already at its strongest stage.",
+  'celebrate.body.pet': "It grew because you kept training.",
+  'celebrate.body.badge': "It's saved in your achievements.",
+  'celebrate.body.week': "You reached the goal you chose.",
+  'celebrate.step': "Celebration {step} of {total}",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

@@ -17,7 +17,8 @@ const NO_SESSIONS: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] = [];
 const NO_IDS: readonly string[] = [];
 const readSeenKeys = (r: Repositories) => r.celebrations.seenKeys();
 
-type Shown = { repos: Repositories; item: Celebration };
+/** `step` is the item's 1-based place in this run of celebrations; `total` counts it plus those still waiting. */
+type Shown = { repos: Repositories; item: Celebration; step: number; total: number };
 
 /**
  * Next server-confirmed celebration for the focused screen (Home, workout summary). Reads re-run on focus
@@ -30,6 +31,9 @@ type Shown = { repos: Repositories; item: Celebration };
 export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & Pick<SyncMeta, 'pendingOps'>)[] }): {
   current: Celebration | null;
   dismiss(): void;
+  /** Place of `current` in this run (1-based) and the run's length so far, for the progress dots. */
+  step: number;
+  total: number;
 } {
   const repos = useRepositories();
   const focused = useIsFocused();
@@ -57,7 +61,7 @@ export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & P
 
   // Claims the next item: marks it seen and returns it. The snapshot may be stale (focus just returned, or another
   // screen took an item): decide on fresh reward/seen reads. Only the week comes from the focused history snapshot.
-  const claimNext = useCallback((): Shown | null => {
+  const claimNext = useCallback((previous: Shown | null): Shown | null => {
     const fresh = pendingCelebrations({ summary: repos.rewardCache.get(), seen: new Set(repos.celebrations.seenKeys()), week });
     if (fresh.markBaseline.length) {
       repos.celebrations.markSeen(fresh.markBaseline);
@@ -66,12 +70,13 @@ export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & P
     const item = fresh.pending[0];
     if (!item) return null;
     repos.celebrations.markSeen([item.key]);
-    return { repos, item };
+    const before = previous?.step ?? 0;
+    return { repos, item, step: before + 1, total: before + fresh.pending.length };
   }, [repos, week]);
 
   useEffect(() => {
     if (!focused || current || !hasWork) return;
-    const next = claimNext();
+    const next = claimNext(null);
     if (!next) return;
     shownRef.current = next;
     // Records the item this screen just claimed in SQLite (external write above). It cannot be derived during
@@ -84,10 +89,10 @@ export function useCelebrationQueue(opts?: { sessions?: readonly (SessionDoc & P
   // The next item is claimed here, not in a later effect, so `current` never passes through null between items.
   const dismiss = useCallback(() => {
     if (!current || shownRef.current?.item !== current) return;
-    const next = focused ? claimNext() : null;
+    const next = focused ? claimNext(shownRef.current) : null;
     shownRef.current = next;
     setShown(next);
   }, [current, focused, claimNext]);
 
-  return { current, dismiss };
+  return { current, dismiss, step: current ? shown!.step : 0, total: current ? shown!.total : 0 };
 }

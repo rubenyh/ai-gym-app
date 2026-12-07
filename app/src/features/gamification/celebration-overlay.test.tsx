@@ -7,7 +7,7 @@ import { useCountUp } from '@/design/use-count-up';
 import { CelebrationOverlay } from './celebration-overlay';
 import type { Celebration } from './celebrations';
 
-const mockQueue: { current: Celebration | null; dismiss: jest.Mock } = { current: null, dismiss: jest.fn() };
+const mockQueue: { current: Celebration | null; dismiss: jest.Mock; step: number; total: number } = { current: null, dismiss: jest.fn(), step: 1, total: 1 };
 let mockLocale = 'en-US';
 jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('./use-celebrations', () => ({ useCelebrationQueue: () => mockQueue }));
@@ -24,6 +24,8 @@ jest.mock('react-native-reanimated', () => ({
 beforeEach(() => {
   mockQueue.current = null;
   mockQueue.dismiss = jest.fn();
+  mockQueue.step = 1;
+  mockQueue.total = 1;
   mockLocale = 'en-US';
   jest.mocked(useReducedMotion).mockReturnValue(false);
 });
@@ -54,6 +56,20 @@ describe('CelebrationOverlay', () => {
     await fireEvent.press(button);
     expect(mockQueue.dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('shows kicker, next-stage line and progress dots, and keeps Continue disabled for the lockout', async () => {
+    mockQueue.current = { kind: 'level', level: 3, key: 'level:3' };
+    mockQueue.step = 1;
+    mockQueue.total = 3;
+    await render(<CelebrationOverlay />);
+    expect(screen.getByText('Level up')).toBeTruthy();
+    expect(screen.getByText('Level 3!')).toBeTruthy();
+    expect(screen.getByText('Roco becomes Stone at level 5.')).toBeTruthy();
+    expect(screen.getByLabelText('Celebration 1 of 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
+    await pastLockout();
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: false });
   });
 
   it('Escape on web / Android back (onRequestClose) dismisses once too', async () => {
