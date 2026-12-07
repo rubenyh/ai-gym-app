@@ -9,18 +9,22 @@ import { Card, Icon, ListRow, PressableButton, ProgressRing, XpBar } from '@/com
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useLocalQuery } from '@/db/repositories-context';
-import { useLocale, useT } from '@/i18n';
+import { useLocale, useT, type Locale, type Translate } from '@/i18n';
 import { useEntering } from '@/design/motion';
 import { borderWidth, radii, spacing, typography } from '@/design/tokens';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
+import { formatVolume } from '@/domain/units';
+import { postDay } from '@/features/community/session-post-card';
+import { routineMinutes, sessionStats } from '@/features/workouts/common';
 import { useAccount } from '@/features/account/account-provider';
 import { CelebrationOverlay } from '@/features/gamification/celebration-overlay';
-import { routineMinutes } from '@/features/workouts/common';
 import { openLogger, useStartSession } from '@/features/workouts/start-session';
 import { useTeam } from '@/features/account/team';
 
 import { weeklyConsistency, weekStreak } from './calc/consistency';
-import { isoWeekday, weekStart } from './calc/dates';
+import { addDays, isoWeekday, weekStart } from './calc/dates';
+import { completedHistory, isQualifyingSession, sessionLocalDate } from './calc/history';
 import { Muted } from './ui';
 import { useProgressData } from './use-progress-data';
 
@@ -31,7 +35,8 @@ export function HomeScreen() {
   const team = useTeam();
   const { state } = useAccount();
   const name = state.kind === 'ready' ? state.account.profile.displayName : null;
-  const { sessions, goals, progression: p, today } = useProgressData();
+  const { sessions, goals, unit, progression: p, today } = useProgressData();
+  const desktop = useIsDesktop();
   const start = useStartSession();
   // Tabs stay mounted: show the static pet while Home is hidden so no Rive render loop runs off-screen.
   const focused = useIsFocused();
@@ -59,6 +64,19 @@ export function HomeScreen() {
   const tip = active ? 'home.coachTip.active' : routine ? 'home.coachTip.planned' : planned ? 'home.coachTip.rest' : 'home.coachTip.idle';
 
   const toNext = Math.max(0, p.xpForNextLevel - p.xpIntoLevel);
+  // One main action: resume, start today's routine or start an empty workout. Desktop shows it in the header.
+  const action = active
+    ? { label: t('home.resume', { name: active.name }), onPress: () => openLogger(active.id), testID: 'resume-session', variant: 'primary' as const }
+    : routine && planned
+      ? { label: t('home.startRoutine', { name: routine.name }), onPress: () => start(routine.id), testID: 'start-planned', variant: 'primary' as const }
+      : { label: t('home.startEmpty'), onPress: () => start(), testID: 'start-empty', variant: planned ? ('secondary' as const) : ('primary' as const) };
+  const actionButton = desktop ? null : <PressableButton size="lg" {...action} />;
+  const monday = weekStart(today);
+  const trainedDays = useMemo(
+    () => new Set(sessions.filter(isQualifyingSession).map(sessionLocalDate).filter((d): d is string => !!d && weekStart(d) === monday)),
+    [sessions, monday],
+  );
+  const recent = useMemo(() => completedHistory(sessions).slice(0, 3), [sessions]);
   const dateLine = useMemo(() => {
     const text = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${today}T12:00:00Z`));
     // Spanish reads "Domingo 6 de diciembre" (no comma after the weekday), as in the design.
@@ -69,7 +87,7 @@ export function HomeScreen() {
   return (
     <ThemedView style={styles.flex}>
       <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={desktop ? styles.contentDesktop : styles.content}>
           <View style={styles.header}>
             <View style={styles.flex}>
               <ThemedText type="smallBold" themeColor="textSecondary">
@@ -79,6 +97,9 @@ export function HomeScreen() {
                 {name ? t('home.greeting', { name }) : t('tabs.home')}
               </ThemedText>
             </View>
+            {desktop ? (
+              <PressableButton {...action} />
+            ) : (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('home.settings')}
@@ -86,10 +107,12 @@ export function HomeScreen() {
               style={[styles.round, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
               <Icon name="profile" size={22} color={theme.text} />
             </Pressable>
+            )}
           </View>
 
-          <Animated.View entering={enter[0]}>
-            <Card tone="soft" style={styles.hero}>
+          <View style={desktop ? styles.columns : styles.stack}>
+          <Animated.View entering={enter[0]} style={desktop && styles.colHero}>
+            <Card tone="soft" style={[styles.hero, desktop && styles.fill]}>
               <View style={styles.heroTop}>
                 <Pressable
                   accessibilityRole="link"
@@ -102,7 +125,7 @@ export function HomeScreen() {
                 </Pressable>
                 <ThemedText style={[styles.chipText, { color: theme.textSecondary }]}>{t('home.xpToNext', { xp: toNext })}</ThemedText>
               </View>
-              <PetCharacter who={team.pet} stage={p.petStage} mood={trainedToday ? 'happy' : 'idle'} size={150} forceStatic={!focused} />
+              <PetCharacter who={team.pet} stage={p.petStage} mood={trainedToday ? 'happy' : 'idle'} size={desktop ? 190 : 150} forceStatic={!focused} />
               <View style={styles.fullWidth}>
                 <XpBar
                   title={t('home.level', { level: p.level })}
@@ -124,6 +147,7 @@ export function HomeScreen() {
             </Card>
           </Animated.View>
 
+          {desktop ? null : (
           <Animated.View entering={enter[1]} style={styles.tiles}>
             <View style={[styles.tile, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               {thisWeek ? (
@@ -155,16 +179,17 @@ export function HomeScreen() {
               </View>
             </View>
           </Animated.View>
+          )}
 
-          <Animated.View entering={enter[2]}>
-            <Card>
+          <Animated.View entering={enter[2]} style={desktop && styles.col}>
+            <Card style={desktop && styles.fill}>
               {active ? (
                 <>
                   <ThemedText style={[typography.caption, { color: theme.brand }]} accessibilityRole="header">
                     {t('home.inProgress')}
                   </ThemedText>
                   <ThemedText style={styles.routineName}>{active.name}</ThemedText>
-                  <PressableButton size="lg" label={t('home.resume', { name: active.name })} onPress={() => openLogger(active.id)} testID="resume-session" />
+                  {actionButton}
                 </>
               ) : routine && planned ? (
                 <>
@@ -184,7 +209,21 @@ export function HomeScreen() {
                       </ThemedText>
                     </Pressable>
                   </View>
-                  <PressableButton size="lg" label={t('home.startRoutine', { name: routine.name })} onPress={() => start(routine.id)} testID="start-planned" />
+                  {desktop ? (
+                    <View style={styles.todayList}>
+                      {routine.exercises.slice(0, 5).map((e) => (
+                        <View key={e.id} style={styles.todayLine}>
+                          <ThemedText style={[styles.todayText, styles.col]} numberOfLines={1}>
+                            {e.exerciseName}
+                          </ThemedText>
+                          <ThemedText themeColor="textSecondary" style={[styles.todayText, styles.nums]}>
+                            {plannedLine(e.sets, t)}
+                          </ThemedText>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                  {actionButton}
                 </>
               ) : (
                 <>
@@ -194,17 +233,105 @@ export function HomeScreen() {
                   <ThemedText type="small" themeColor="textSecondary">
                     {t(planned ? 'home.restDay' : 'home.noProgram')}
                   </ThemedText>
-                  <PressableButton size="lg" variant={planned ? 'secondary' : 'primary'} label={t('home.startEmpty')} onPress={() => start()} testID="start-empty" />
+                  {actionButton}
                 </>
               )}
+              {desktop ? <View style={styles.fill} /> : null}
               <View style={styles.coachRow}>
-                <CoachCharacter who={team.coach} size={56} forceStatic={!focused} />
+                <CoachCharacter who={team.coach} size={desktop ? 64 : 56} forceStatic={!focused} />
                 <ThemedText type="small" style={[styles.bubble, { backgroundColor: theme.backgroundSelected }]} testID="coach-tip">
                   {t(tip)}
                 </ThemedText>
               </View>
             </Card>
           </Animated.View>
+
+          {desktop ? (
+            <Animated.View entering={enter[1]} style={styles.col}>
+              <Card style={styles.fill}>
+                <ThemedText style={[typography.caption, { color: theme.brand }]} accessibilityRole="header">
+                  {t('home.thisWeek')}
+                </ThemedText>
+                <View style={styles.weekTop}>
+                  {thisWeek ? (
+                    <ProgressRing
+                      size={64}
+                      value={thisWeek.days}
+                      max={thisWeek.targetDays}
+                      label={t('home.weekRing', { days: thisWeek.days, target: thisWeek.targetDays })}
+                    />
+                  ) : null}
+                  <View style={styles.shrink}>
+                    <ThemedText style={styles.weekValue} testID="week-goal">
+                      {thisWeek ? `${thisWeek.days} / ${thisWeek.targetDays}` : '–'}
+                    </ThemedText>
+                    <ThemedText style={[styles.tileLabel, { color: theme.textSecondary }]}>
+                      {thisWeek ? t(thisWeek.achieved ? 'home.weekReached' : 'home.weekTrained') : t('home.noGoal')}
+                    </ThemedText>
+                  </View>
+                </View>
+                <View style={styles.days} accessible accessibilityLabel={t('home.weekDaysLabel', { count: trainedDays.size })}>
+                  {Array.from({ length: 7 }, (_, i) => {
+                    const date = addDays(monday, i);
+                    const done = trainedDays.has(date);
+                    return (
+                      <View key={date} style={styles.day}>
+                        <ThemedText style={[styles.dayLetter, { color: theme.textSecondary }]}>{weekdayLetter(date, locale)}</ThemedText>
+                        <View
+                          style={[
+                            styles.dayBox,
+                            { backgroundColor: done ? theme.brand : theme.backgroundSelected },
+                            date === today && { borderWidth: 2.5, borderColor: theme.warm },
+                          ]}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+                <ThemedText style={[styles.tileLabel, { color: theme.textSecondary }]} testID="streak">
+                  {streak ? t('home.streakLine', { count: streak }) : t('home.streakStart')}
+                </ThemedText>
+              </Card>
+            </Animated.View>
+          ) : null}
+          </View>
+
+          {desktop && recent.length ? (
+            <Animated.View entering={enter[3]} style={styles.stack}>
+              <View style={styles.recentHead}>
+                <ThemedText style={styles.recentTitle} accessibilityRole="header">
+                  {t('home.recent')}
+                </ThemedText>
+                <Pressable accessibilityRole="link" onPress={() => router.push('/community')} style={styles.change}>
+                  <ThemedText type="smallBold" style={{ color: theme.brand }}>
+                    {t('home.seeHistory')}
+                  </ThemedText>
+                </Pressable>
+              </View>
+              <View style={styles.columns}>
+                {recent.map((s) => {
+                  const stats = sessionStats(s);
+                  const date = sessionLocalDate(s);
+                  return (
+                    <Pressable
+                      key={s.id}
+                      accessibilityRole="link"
+                      onPress={() => router.push({ pathname: '/training/history/[id]', params: { id: s.id } })}
+                      style={({ pressed }) => [styles.col, styles.recentCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, pressed && styles.pressed]}>
+                      <ThemedText style={[styles.tileLabel, { color: theme.textSecondary }]}>{date ? postDay(date, today, locale) : ''}</ThemedText>
+                      <ThemedText style={styles.recentName}>{s.name}</ThemedText>
+                      <ThemedText style={[styles.tileLabel, styles.nums, { color: theme.textSecondary }]}>
+                        {t('home.recentMeta', { minutes: Math.max(1, Math.round(stats.durationMs / 60_000)), volume: formatVolume(stats.volumeGramReps, unit), sets: stats.sets })}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+                {Array.from({ length: 3 - recent.length }, (_, i) => (
+                  <View key={i} style={styles.col} />
+                ))}
+              </View>
+            </Animated.View>
+          ) : null}
 
           {__DEV__ && <ListRow title={t('home.devVerify')} onPress={() => router.push('/dev/verify')} />}
         </ScrollView>
@@ -239,4 +366,39 @@ const styles = StyleSheet.create({
   bubble: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radii.md, borderTopLeftRadius: 4 },
   // Room for the floating ActiveSessionBar above the tab bar.
   content: { paddingHorizontal: spacing.screenPhone, paddingTop: 24, gap: 14, paddingBottom: 120 },
+  contentDesktop: { paddingHorizontal: spacing.screenDesktop, paddingTop: 36, gap: 24, paddingBottom: 120 },
+  stack: { gap: 14 },
+  columns: { flexDirection: 'row', alignItems: 'stretch', gap: 20 },
+  colHero: { flex: 1.15, minWidth: 0 },
+  col: { flex: 1, minWidth: 0 },
+  fill: { flex: 1 },
+  nums: { fontVariant: ['tabular-nums'] },
+  todayList: { gap: 6 },
+  todayLine: { flexDirection: 'row', gap: 8 },
+  todayText: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
+  weekTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  weekValue: { fontFamily: 'Nunito_900Black', fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] },
+  days: { flexDirection: 'row', gap: 6 },
+  day: { flex: 1, alignItems: 'center', gap: 6 },
+  dayLetter: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, lineHeight: 18 },
+  dayBox: { width: 34, height: 34, borderRadius: 10 },
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  recentTitle: { fontFamily: 'Nunito_900Black', fontSize: 20, lineHeight: 26 },
+  recentCard: { gap: 6, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 24, borderWidth },
+  recentName: { fontFamily: 'Nunito_900Black', fontSize: 18, lineHeight: 24 },
+  pressed: { opacity: 0.85 },
 });
+
+/** "4 × 6–8" from planned sets (count × target reps range), or "3 series" without targets. */
+function plannedLine(sets: readonly { targetReps: number | null }[], t: Translate): string {
+  const reps = sets.map((x) => x.targetReps).filter((r): r is number => r !== null);
+  if (!reps.length) return t('common.sets', { count: sets.length });
+  const lo = Math.min(...reps);
+  const hi = Math.max(...reps);
+  return `${sets.length} × ${lo === hi ? lo : `${lo}–${hi}`}`;
+}
+
+/** Narrow weekday for a YYYY-MM-DD date: "L M X J V S D" in Spanish, "M T W T F S S" in English. */
+function weekdayLetter(date: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).toUpperCase();
+}

@@ -434,4 +434,11 @@ export const es: Record<MessageKey, Message> = {
   'progress.bodyWeightNone': "Sin registros · Privado",
   'progress.history': "Historial de entrenamientos",
   'progress.workouts': { one: "{count} entrenamiento", other: "{count} entrenamientos" },
+  'home.weekTrained': "días entrenados",
+  'home.weekDaysLabel': { one: "{count} día entrenado esta semana", other: "{count} días entrenados esta semana" },
+  'home.streakLine': { one: "{count} semana seguida cumpliendo tu meta", other: "{count} semanas seguidas cumpliendo tu meta" },
+  'home.recent': "Actividad reciente",
+  'home.seeHistory': "Ver historial",
+  'home.recentMeta': "{minutes} min · {volume} · {sets} series",
+  'home.streakStart': "Cumple tu meta una semana y empieza tu racha",
 };

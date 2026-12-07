@@ -435,6 +435,13 @@ export const en = {
   'progress.bodyWeightNone': "No entries · Private",
   'progress.history': "Workout history",
   'progress.workouts': { one: "{count} workout", other: "{count} workouts" },
+  'home.weekTrained': "days trained",
+  'home.weekDaysLabel': { one: "{count} day trained this week", other: "{count} days trained this week" },
+  'home.streakLine': { one: "{count} week in a row meeting your goal", other: "{count} weeks in a row meeting your goal" },
+  'home.recent': "Recent activity",
+  'home.seeHistory': "See history",
+  'home.recentMeta': "{minutes} min · {volume} · {sets} sets",
+  'home.streakStart': "Meet your goal for a week to start your streak",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;
