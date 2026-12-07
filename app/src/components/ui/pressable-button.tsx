@@ -124,6 +124,7 @@ const styles = StyleSheet.create({
   root: { alignSelf: 'stretch', overflow: 'visible' },
   ledge: { position: 'absolute', top: ledge, bottom: 0, left: 0, right: 0 },
   face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
-  label: { fontFamily: 'Nunito_900Black', fontSize: 17, lineHeight: 22, textAlign: 'center', flexShrink: 1 },
+  // minWidth 0: a word wider than the button (200 % text) wraps inside it instead of being clipped at both edges.
+  label: { fontFamily: 'Nunito_900Black', fontSize: 17, lineHeight: 22, textAlign: 'center', flexShrink: 1, minWidth: 0 },
   secondaryLabel: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 20 },
 });

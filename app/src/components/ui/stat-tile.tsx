@@ -33,7 +33,8 @@ export function StatTile({ label, value, unit, unitBelow = false }: { label: str
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, gap: 2, padding: 10, borderRadius: 18, borderWidth },
+  // 96 px base: three per row at 390 px; in a wrapping row each tile takes a full line at 200 % text, so no value is cut.
+  tile: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0, gap: 2, padding: 10, borderRadius: 18, borderWidth },
   value: { fontFamily: 'Nunito_900Black', fontVariant: ['tabular-nums'] },
   unit: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14 },
 });

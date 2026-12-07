@@ -187,11 +187,12 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 12, padding: 20, paddingTop: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerText: { flex: 1, minWidth: 0, gap: 2 },
+  // The title claims a 110 px base: beside the characters at 390 px, under them at 200 % text (never one letter wide).
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  headerText: { flexGrow: 1, flexShrink: 1, flexBasis: 110, minWidth: 0, gap: 2 },
   title: { fontFamily: 'Nunito_900Black', fontSize: 22, lineHeight: 27 },
   subtitle: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
-  tiles: { flexDirection: 'row', gap: 10 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   contentDesktop: { gap: 20, paddingHorizontal: 44, paddingTop: 32, paddingBottom: 40, width: '100%', maxWidth: 1112, alignSelf: 'center' },
   titleDesktop: { fontSize: 34, lineHeight: 42 },
   flexShrink: { flex: 1, minWidth: 0 },

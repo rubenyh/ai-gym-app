@@ -142,6 +142,17 @@ describe('CelebrationOverlay', () => {
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
   });
 
+  // At 200 % text (195 x 422 window) the title and body slid under Continue; now they scroll above it.
+  it('scrolls the halo, title and body above Continue instead of sliding under it', async () => {
+    mockQueue.current = { kind: 'level', level: 2, key: 'level:2' };
+    await render(<CelebrationOverlay />);
+    type Node = ReturnType<typeof screen.getByText> | null;
+    const inScroll = (node: Node): boolean => (node == null ? false : String(node.type) === 'RCTScrollView' || inScroll(node.parent));
+    expect(inScroll(screen.getByText('Level 2!'))).toBe(true);
+    expect(inScroll(screen.getByText('Roco becomes Stone at level 5.'))).toBe(true);
+    expect(inScroll(screen.getByRole('button', { name: 'Continue' }))).toBe(false);
+  });
+
   it('an unknown badge id falls back to the id', async () => {
     mockQueue.current = { kind: 'badge', badgeId: 'mystery_badge', key: 'badge:mystery_badge' };
     await render(<CelebrationOverlay />);

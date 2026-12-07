@@ -353,7 +353,8 @@ const styles = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, borderWidth, alignItems: 'center', justifyContent: 'center' },
   hero: { alignItems: 'center', gap: 10, paddingTop: 16, paddingHorizontal: 18, paddingBottom: 18, borderRadius: radii.lg },
   heroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', alignSelf: 'stretch', gap: 8 },
-  petChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radii.pill, marginVertical: -6 },
+  // flexShrink + maxWidth: at 200 % text the chip wraps its words and keeps "Cambiar" inside the card.
+  petChip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radii.pill, marginVertical: -6, flexShrink: 1, maxWidth: '100%' },
   chipText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, lineHeight: 18 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   // 48 px art and 12 px padding leave room for "semanas" on one line in a 390 pt two-column row.
@@ -365,8 +366,9 @@ const styles = StyleSheet.create({
   todayTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   routineName: { fontFamily: 'Nunito_900Black', fontSize: 22, lineHeight: 28 },
   change: { minHeight: 44, justifyContent: 'center', paddingLeft: 8 },
-  coachRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  bubble: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radii.md, borderTopLeftRadius: 4 },
+  // The tip claims a 160 px base: beside the coach at 390 px, on its own line under the coach at 200 % text.
+  coachRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  bubble: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radii.md, borderTopLeftRadius: 4 },
   // Room for the floating ActiveSessionBar above the tab bar.
   content: { paddingHorizontal: spacing.screenPhone, paddingTop: 24, gap: 14, paddingBottom: 120 },
   contentDesktop: { paddingHorizontal: spacing.screenDesktop, paddingTop: 36, gap: 24, paddingBottom: 120 },

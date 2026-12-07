@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import type { RewardSummary, SessionDoc } from '@/domain/contracts';
@@ -230,6 +231,28 @@ describe('progress screens', () => {
     mockDesktop = true;
     await render(<ProgressScreen />);
     expect(screen.getByText('Consistency · last 12 weeks')).toBeTruthy();
+  });
+
+  // At 200 % text (195 px) the pet chip cut "Change" and the coach tip ran off screen.
+  it('Home lets the pet chip shrink and wraps the coach tip under Marco at 200 % text', async () => {
+    await render(<HomeScreen />);
+    const style = (node: { props: { style?: unknown } } | null) => StyleSheet.flatten(node?.props.style as never) ?? {};
+    const chip = screen.getByRole('link', { name: /change your team$/ });
+    expect(style(chip)).toMatchObject({ flexShrink: 1, maxWidth: '100%' });
+    const tip = screen.getByTestId('coach-tip');
+    expect(style(tip)).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    expect(style(tip.parent).flexWrap).toBe('wrap');
+  });
+
+  // At 200 % text the day numbers overlapped; the grid keeps a minimum cell width and scrolls sideways instead.
+  it('SummaryRewards keeps calendar days a minimum width inside a horizontal scroll', async () => {
+    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    type Node = ReturnType<typeof screen.getByLabelText> | null;
+    const grid = screen.getByLabelText(/ calendar\. /);
+    const scroll = (node: Node): Node => (node == null || String(node.type) === 'RCTScrollView' ? node : scroll(node.parent));
+    expect(scroll(grid)?.props.horizontal).toBe(true);
+    const day = grid.children[0] as unknown as { children: { props: { style?: unknown } }[] };
+    expect(StyleSheet.flatten(day.children[0].props.style as never)).toMatchObject({ minWidth: 28 });
   });
 
   it('Home speaks Spanish for es-MX devices', async () => {

@@ -547,6 +547,29 @@ describe('SummaryScreen', () => {
   });
 });
 
+// At 200 % text (195 px) the greeting was one letter wide and the tiles cut their values ("8.").
+describe('SummaryScreen at 200 % text', () => {
+  type Node = ReturnType<typeof screen.getByText> | null;
+  const style = (node: Node) => StyleSheet.flatten(node?.props.style) ?? {};
+  const up = (node: Node, test: (s: ReturnType<typeof style>) => boolean): Node => (node == null || test(style(node)) ? node : up(node.parent, test));
+
+  it('wraps the greeting under the characters and each tile onto its own line, one row each at 390 px', async () => {
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    const text = up(screen.getByTestId('summary-title'), (s) => (s.flexBasis as number) > 0);
+    expect(style(text?.parent ?? null).flexWrap).toBe('wrap');
+    expect(style(text).minWidth).toBe(0);
+
+    const tile = style(screen.getByLabelText('Duration: 45 min'));
+    const tiles = up(screen.getByLabelText('Duration: 45 min'), (s) => s.flexWrap === 'wrap');
+    const gap = style(tiles).gap as number;
+    const content = (window: number) => window - 2 * 20;
+    const threeInRow = 3 * (tile.flexBasis as number) + 2 * gap;
+    expect(threeInRow).toBeLessThanOrEqual(content(390));
+    expect((tile.flexBasis as number) * 2 + gap).toBeGreaterThan(content(195));
+  });
+});
+
 describe('SummaryScreen on desktop', () => {
   afterEach(() => {
     mockDesktop = false;

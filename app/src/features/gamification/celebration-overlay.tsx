@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -184,7 +184,7 @@ function CelebrationMoment({ item, step, total, disabled, onDismiss }: { item: C
           ))}
         </View>
       ) : null}
-      <View style={styles.middle}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.middle}>
         <View style={[styles.halo, { backgroundColor: theme.celebrationHalo }]}>
           <Animated.View entering={pop}>{character}</Animated.View>
           {/* Under reduced motion the static final frame stays; otherwise the animation leaves once played or skipped. */}
@@ -202,7 +202,7 @@ function CelebrationMoment({ item, step, total, disabled, onDismiss }: { item: C
           </ThemedText>
         </View>
         <ThemedText style={[styles.body, { color: theme.celebrationTextSecondary }]}>{copy.body}</ThemedText>
-      </View>
+      </ScrollView>
       <View style={styles.actions}>
         <PressableButton size="lg" variant="warm" label={t('celebrate.continue')} onPress={onDismiss} disabled={disabled} testID="celebration-continue" />
       </View>
@@ -219,12 +219,14 @@ const styles = StyleSheet.create({
   content: { flex: 1, alignItems: 'center', paddingTop: 28, paddingHorizontal: 24, paddingBottom: 34 },
   dots: { flexDirection: 'row', gap: 8 },
   dot: { height: 8, borderRadius: 4 },
-  middle: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 18 },
-  halo: { width: HALO, height: HALO, borderRadius: HALO / 2, alignItems: 'center', justifyContent: 'center' },
+  // At 200 % text or in a short window the halo, title and body scroll above the button instead of sliding under it.
+  scroll: { flex: 1, alignSelf: 'stretch' },
+  middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingVertical: 12 },
+  halo: { width: HALO, height: HALO, maxWidth: '100%', borderRadius: HALO / 2, alignItems: 'center', justifyContent: 'center' },
   confetti: { position: 'absolute', borderRadius: 3 },
   kicker: { fontFamily: 'Nunito_800ExtraBold', fontSize: 14, lineHeight: 20, letterSpacing: 1.1, textTransform: 'uppercase', textAlign: 'center' },
   titleBox: { width: '100%', maxWidth: 480 },
   title: { fontFamily: 'Nunito_900Black', fontSize: 40, lineHeight: 46, textAlign: 'center' },
   body: { fontFamily: 'Nunito_600SemiBold', fontSize: 17, lineHeight: 25, textAlign: 'center', maxWidth: 300 },
-  actions: { width: '100%', maxWidth: 480 },
+  actions: { width: '100%', maxWidth: 480, paddingTop: 12 },
 });
