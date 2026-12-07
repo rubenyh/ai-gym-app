@@ -261,10 +261,27 @@ describe('progress screens', () => {
     expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirmed');
   });
 
-  it('Progress renders history, records and volume with a unit label', async () => {
+  it('Progress renders the pet stage, consistency, best set, records, volume and history links', async () => {
     await render(<ProgressScreen />);
     expect(screen.getByText('Progress')).toBeTruthy();
+    expect(screen.getByLabelText(/^Path to the .+ stage$/)).toBeTruthy();
+    expect(screen.getByText('Consistency · last 8 weeks')).toBeTruthy();
+    expect(screen.getByLabelText(/^Days trained per week: /)).toBeTruthy();
+    expect(screen.getByText('Barbell Bench Press · best set')).toBeTruthy();
+    expect(screen.getByLabelText('Barbell Bench Press best set per session: 60 kg')).toBeTruthy();
+    expect(screen.getByText('Log this exercise at least twice to see a trend.')).toBeTruthy();
+    expect(screen.getByText('60 kg × 8')).toBeTruthy();
     expect(screen.getAllByText(/kg·reps/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Body weight, No entries · Private')).toBeTruthy();
+    expect(screen.getByLabelText('Workout history, 1 workout')).toBeTruthy();
+  });
+
+  it('Progress renders in Spanish', async () => {
+    mockLocale = 'es-MX';
+    await render(<ProgressScreen />);
+    expect(screen.getByText('Progreso')).toBeTruthy();
+    expect(screen.getByText('Récords personales')).toBeTruthy();
+    expect(screen.getByText('Barbell Bench Press · mejor serie')).toBeTruthy();
   });
 
   it('Body weight rejects out-of-range input and saves grams', async () => {
