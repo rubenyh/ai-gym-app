@@ -106,6 +106,8 @@ export interface SessionRepository {
   previousResults(key: ExerciseKey, excludeSessionId?: string): PreviousResult | null;
   restTimer(): RestTimer;
   startRestTimer(sessionId: string, seconds: number, now?: Date): void;
+  /** Pushes the running timer's deadline back; the bar keeps its progress (duration grows too). */
+  extendRestTimer(seconds: number): void;
   clearRestTimer(): void;
 }
 
