@@ -2,23 +2,19 @@ import { randomUUID } from 'expo-crypto';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PetCharacter } from '@/components/characters/characters';
 import { FormMessage } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Icon, PressableButton, SegmentedControl } from '@/components/ui';
-import { useLocalQuery, useRepositories } from '@/db/repositories-context';
-import { useEntering } from '@/design/motion';
+import { Toast } from '@/components/ui/toast';
+import { useRepositories } from '@/db/repositories-context';
 import { borderWidth, minTouchTarget, spacing } from '@/design/tokens';
 import { routineDoc, type LoadMode, type RoutineDoc } from '@/domain/contracts';
 import type { ExerciseSummary } from '@/domain/repositories';
 import { formatWeight, parseWeight, type WeightUnit } from '@/domain/units';
-import { useTeam } from '@/features/account/team';
 import { ExercisePicker } from '@/features/catalog/catalog-screen';
-import { petStageForLevel } from '@/features/gamification/rules';
 import { useTheme } from '@/hooks/use-theme';
 import { useT, type MessageKey, type Translate } from '@/i18n';
 
@@ -266,7 +262,7 @@ export function RoutineEditor({ id }: { id: string }) {
             </View>
           ) : null}
         </ScrollView>
-        {saved ? <SavedToast /> : null}
+        {saved ? <Toast text={t('routine.saved')} /> : null}
         <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
           <FormMessage text={error} />
           <PressableButton size="lg" label={t('routine.saveRoutine')} onPress={save} disabled={saved} testID="routine-save" />
@@ -429,21 +425,6 @@ function ExerciseEditorRow({
   );
 }
 
-/** HANDOFF §3 Toast: `toast` surface with the celebrating pet at 52 px. */
-function SavedToast() {
-  const t = useT();
-  const theme = useTheme();
-  const team = useTeam();
-  const level = useLocalQuery((r) => r.rewardCache.get(), [])?.level ?? 1;
-  const entering = useEntering('rise', 0);
-  return (
-    <Animated.View entering={entering} accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: theme.toast }]}>
-      <PetCharacter who={team.pet} stage={petStageForLevel(level)} mood="celebrating" size={52} />
-      <ThemedText style={[styles.toastText, { color: theme.onToast }]}>{t('routine.saved')}</ThemedText>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 14, padding: spacing.screenPhone, paddingTop: 16, paddingBottom: 32, width: '100%', maxWidth: 560, alignSelf: 'center' },
@@ -476,20 +457,4 @@ const styles = StyleSheet.create({
   add: { height: 52, borderRadius: 16, borderWidth, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   addText: { fontFamily: 'Nunito_900Black', fontSize: 16, lineHeight: 22 },
   footer: { gap: 8, paddingHorizontal: spacing.screenPhone, paddingTop: 12, paddingBottom: 14, borderTopWidth: borderWidth },
-  toast: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 100,
-    maxWidth: 528,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    paddingLeft: 6,
-    paddingRight: 14,
-    borderRadius: 18,
-  },
-  toastText: { flex: 1, fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 20 },
 });
