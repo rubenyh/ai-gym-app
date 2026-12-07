@@ -1,18 +1,25 @@
--- Chosen coach and pet ("Tu equipo", cream and sage redesign). Not private: the pet appears on the owner's
--- posts. Part of the account_settings sync aggregate, so the choice works offline and follows the account.
+-- Chosen coach and pet ("Tu equipo", cream and sage redesign). Private to the owner: they live in user_settings
+-- (owner-only RLS), never in profiles, which every signed-in user can read. Coach data is private (HANDOFF rule 4)
+-- and other people's posts show no pet, so nobody else needs them. Part of the account_settings sync aggregate,
+-- so the choice works offline and follows the account.
 -- 0 Marco / Roco, 1 Vale / Toby, 2 Don Toño / Brote. Changing them never touches level or XP.
 
-alter table public.profiles
-  add column coach_who smallint not null default 0 constraint profiles_coach_who_range check (coach_who between 0 and 2),
-  add column pet_who smallint not null default 0 constraint profiles_pet_who_range check (pet_who between 0 and 2);
+alter table public.user_settings
+  add column coach_who smallint not null default 0 constraint user_settings_coach_who_range check (coach_who between 0 and 2),
+  add column pet_who smallint not null default 0 constraint user_settings_pet_who_range check (pet_who between 0 and 2);
 
--- Written only through sync_push (apply_account_settings); no direct column grant.
+-- Written only through sync_push (apply_account_settings). The update grant is column-level and does not include
+-- them; the table-wide insert grant is narrowed to the columns that existed before, so onboarding cannot set them.
+revoke insert on public.user_settings from authenticated;
+grant insert (owner_id, weight_unit, length_unit, timezone, created_at, updated_at, revision)
+  on public.user_settings to authenticated;
 
-drop trigger profiles_account_settings_changed on public.profiles;
-create trigger profiles_account_settings_changed after update of display_name, visibility, coach_who, pet_who on public.profiles
-  for each row when ((old.display_name, old.visibility, old.coach_who, old.pet_who)
-                     is distinct from (new.display_name, new.visibility, new.coach_who, new.pet_who))
-  execute function private.account_settings_changed('id');
+drop trigger user_settings_account_settings_changed on public.user_settings;
+create trigger user_settings_account_settings_changed
+  after update of weight_unit, length_unit, timezone, coach_who, pet_who on public.user_settings
+  for each row when ((old.weight_unit, old.length_unit, old.timezone, old.coach_who, old.pet_who)
+                     is distinct from (new.weight_unit, new.length_unit, new.timezone, new.coach_who, new.pet_who))
+  execute function private.account_settings_changed('owner_id');
 
 -- Same as 20261125180000 plus coachWho/petWho in account_settings.
 create or replace function private.aggregate_doc(p_type text, p_id uuid) returns jsonb
@@ -27,7 +34,7 @@ language sql stable set search_path = '' as $$
         from public.body_weight_entries where id = p_id and not deleted)
     when 'account_settings' then (
       select jsonb_build_object('id', p.id, 'displayName', p.display_name, 'visibility', p.visibility,
-          'coachWho', p.coach_who, 'petWho', p.pet_who,
+          'coachWho', s.coach_who, 'petWho', s.pet_who,
           'weightUnit', s.weight_unit, 'lengthUnit', s.length_unit, 'timezone', s.timezone,
           'weeklyGoals', coalesce((
             select jsonb_agg(jsonb_build_object('effectiveWeek', g.effective_week, 'targetDays', g.target_days,
@@ -107,14 +114,14 @@ begin
 
   v_before := private.aggregate_doc('account_settings', p_owner);
   perform set_config('app.account_settings_batch', 'on', true);
-  update public.profiles set display_name = v_name, visibility = v_visibility,
-         coach_who = coalesce(v_coach, coach_who), pet_who = coalesce(v_pet, pet_who)
-   where id = p_owner
-     and (display_name, visibility, coach_who, pet_who)
-         is distinct from (v_name, v_visibility, coalesce(v_coach, coach_who), coalesce(v_pet, pet_who));
+  update public.profiles set display_name = v_name, visibility = v_visibility
+   where id = p_owner and (display_name, visibility) is distinct from (v_name, v_visibility);
   -- A timezone change fires carry_goal_timezone (applies from the next week boundary).
-  update public.user_settings set weight_unit = v_weight, length_unit = v_length, timezone = v_tz
-   where owner_id = p_owner and (weight_unit, length_unit, timezone) is distinct from (v_weight, v_length, v_tz);
+  update public.user_settings set weight_unit = v_weight, length_unit = v_length, timezone = v_tz,
+         coach_who = coalesce(v_coach, coach_who), pet_who = coalesce(v_pet, pet_who)
+   where owner_id = p_owner
+     and (weight_unit, length_unit, timezone, coach_who, pet_who)
+         is distinct from (v_weight, v_length, v_tz, coalesce(v_coach, coach_who), coalesce(v_pet, pet_who));
 
   if v_target is not null then
     select g.target_days into v_latest from public.weekly_goals g

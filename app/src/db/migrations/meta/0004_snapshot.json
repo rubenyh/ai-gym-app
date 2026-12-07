@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "87386195-c90e-4c8e-a1c3-f4d7916c4e0e",
+  "id": "b29f7284-6d24-401b-b15f-3d388f895c99",
   "prevId": "4f2d4d36-22cb-4144-933c-ab9bfd95f829",
   "tables": {
     "account_profile": {
@@ -41,22 +41,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "coach_who": {
-          "name": "coach_who",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "pet_who": {
-          "name": "pet_who",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         },
         "updated_at": {
           "name": "updated_at",
@@ -1353,6 +1337,22 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "coach_who": {
+          "name": "coach_who",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "pet_who": {
+          "name": "pet_who",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {},

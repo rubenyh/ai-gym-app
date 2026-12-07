@@ -404,34 +404,28 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null
-          coach_who: number
           created_at: string
           display_name: string
           handle: string
           id: string
-          pet_who: number
           updated_at: string
           visibility: Database["public"]["Enums"]["profile_visibility"]
         }
         Insert: {
           avatar_path?: string | null
-          coach_who?: number
           created_at?: string
           display_name: string
           handle: string
           id?: string
-          pet_who?: number
           updated_at?: string
           visibility?: Database["public"]["Enums"]["profile_visibility"]
         }
         Update: {
           avatar_path?: string | null
-          coach_who?: number
           created_at?: string
           display_name?: string
           handle?: string
           id?: string
-          pet_who?: number
           updated_at?: string
           visibility?: Database["public"]["Enums"]["profile_visibility"]
         }
@@ -717,27 +711,33 @@ export type Database = {
       }
       user_settings: {
         Row: {
+          coach_who: number
           created_at: string
           length_unit: Database["public"]["Enums"]["length_unit"]
           owner_id: string
+          pet_who: number
           revision: number
           timezone: string
           updated_at: string
           weight_unit: Database["public"]["Enums"]["weight_unit"]
         }
         Insert: {
+          coach_who?: number
           created_at?: string
           length_unit: Database["public"]["Enums"]["length_unit"]
           owner_id?: string
+          pet_who?: number
           revision?: number
           timezone: string
           updated_at?: string
           weight_unit: Database["public"]["Enums"]["weight_unit"]
         }
         Update: {
+          coach_who?: number
           created_at?: string
           length_unit?: Database["public"]["Enums"]["length_unit"]
           owner_id?: string
+          pet_who?: number
           revision?: number
           timezone?: string
           updated_at?: string

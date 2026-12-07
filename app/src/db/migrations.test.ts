@@ -95,6 +95,33 @@ describe('SQLite migration upgrades (NFR-03)', () => {
     expect(repos.sync.nextOp(true)).toMatchObject({ op: { opId: '55555555-5555-4555-8555-555555555555' } });
   });
 
+  it('upgrades a 0003-era database with an inflight account_settings op (0004 team choice in user_settings)', () => {
+    const path = tempDbPath();
+    const old = new Database(path);
+    migrate(drizzle(old), { migrationsFolder: olderMigrations(4) });
+    const uid = '11111111-1111-4111-8111-111111111111';
+    const frozen = { id: uid, displayName: 'Ana Offline', visibility: 'private', weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC', weeklyGoals: [] };
+    old.exec(`
+      INSERT INTO account_profile (id, handle, display_name, visibility, avatar_path, updated_at, server_revision) VALUES
+        ('${uid}','ana','Ana Offline','private',NULL,'2026-11-01T00:00:00Z',2);
+      INSERT INTO user_settings VALUES (1,'kg','cm','UTC','2026-11-01T00:00:00Z');
+      INSERT INTO weekly_goals VALUES ('2026-10-26',3,'UTC');
+      INSERT INTO outbox (op_id, aggregate_type, aggregate_id, action, status, base_revision, payload, attempts, created_at) VALUES
+        ('66666666-6666-4666-8666-666666666666', 'account_settings', '${uid}', 'upsert', 'inflight', 2,
+         '${JSON.stringify(frozen)}', 1, '2026-11-01T00:00:00Z');`);
+    old.close();
+
+    const { repos, sqlite } = openTestRepos(path);
+    expect(sqlite.prepare('SELECT coach_who, pet_who FROM user_settings WHERE id = 1').get()).toEqual({ coach_who: 0, pet_who: 0 });
+    // The op frozen by the older app is resent unchanged, without coachWho/petWho (the server keeps the stored choice).
+    expect(repos.sync.nextOp(true)).toEqual({
+      op: expect.objectContaining({ opId: '66666666-6666-4666-8666-666666666666', baseRevision: 2, doc: frozen }),
+      attempts: 1,
+    });
+    // The local view of the upgraded account carries the defaults.
+    expect(repos.accountSettings.get()).toMatchObject({ id: uid, coachWho: 0, petWho: 0, pendingOps: 1 });
+  });
+
   it('re-running migrations on a current database keeps training history and pending outbox rows', () => {
     const first = openTestRepos();
     const s = first.repos.sessions.startEmpty();

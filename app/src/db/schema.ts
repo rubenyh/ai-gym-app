@@ -14,9 +14,6 @@ export const accountProfile = sqliteTable('account_profile', {
   displayName: text('display_name').notNull(),
   visibility: text('visibility', { enum: ['public', 'private'] }).notNull(),
   avatarPath: text('avatar_path'),
-  /** Chosen coach and pet (0–2), part of the account_settings aggregate. */
-  coachWho: integer('coach_who').notNull().default(0),
-  petWho: integer('pet_who').notNull().default(0),
   updatedAt: text('updated_at').notNull(),
   /** Root of the `account_settings` sync aggregate (profile + user_settings + weekly_goals); never deleted. */
   serverRevision: integer('server_revision'),
@@ -30,6 +27,9 @@ export const userSettings = sqliteTable('user_settings', {
   lengthUnit: text('length_unit', { enum: ['cm', 'ft_in'] }).notNull(),
   timezone: text('timezone').notNull(),
   updatedAt: text('updated_at').notNull(),
+  /** Chosen coach and pet (0–2), part of the account_settings aggregate; private to the owner like the server row. */
+  coachWho: integer('coach_who').notNull().default(0),
+  petWho: integer('pet_who').notNull().default(0),
 });
 
 export const weeklyGoals = sqliteTable('weekly_goals', {

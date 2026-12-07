@@ -163,8 +163,8 @@ export function readAccountSettings(db: Db, id: string): AccountSettingsDoc | nu
     id: p.id,
     displayName: p.displayName,
     visibility: p.visibility,
-    coachWho: p.coachWho,
-    petWho: p.petWho,
+    coachWho: st.coachWho,
+    petWho: st.petWho,
     weightUnit: st.weightUnit,
     lengthUnit: st.lengthUnit,
     timezone: st.timezone,
@@ -238,10 +238,10 @@ export function writeDoc<T extends SyncedType>(
     }
     case 'account_settings': {
       const { id, displayName, visibility, coachWho, petWho, weightUnit, lengthUnit, timezone, weeklyGoals } = doc as AccountSettingsDoc;
-      const r = db.update(s.accountProfile).set({ displayName, visibility, coachWho, petWho, ...meta }).where(eq(s.accountProfile.id, id)).run();
+      const r = db.update(s.accountProfile).set({ displayName, visibility, ...meta }).where(eq(s.accountProfile.id, id)).run();
       // Not cached yet (never loaded online): the account loader caches the whole account first.
       if (!changes(r)) return;
-      db.update(s.userSettings).set({ weightUnit, lengthUnit, timezone, updatedAt }).where(eq(s.userSettings.id, 1)).run();
+      db.update(s.userSettings).set({ weightUnit, lengthUnit, timezone, coachWho, petWho, updatedAt }).where(eq(s.userSettings.id, 1)).run();
       db.delete(s.weeklyGoals).run();
       if (weeklyGoals.length) db.insert(s.weeklyGoals).values(weeklyGoals).run();
       return;
