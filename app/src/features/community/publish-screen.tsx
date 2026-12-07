@@ -12,8 +12,7 @@ import { useLocalQuery } from '@/db/repositories-context';
 import { friendlyError } from '@/features/account/errors';
 import { validateImage } from '@/services/image-validation';
 
-import { photoPath, publishPost, removePhoto, uploadPhoto } from './api';
-import { feedKey } from './feed-screen';
+import { feedKey, photoPath, publishPost, removePhoto, uploadPhoto } from './api';
 import { previewSnapshot } from './snapshot';
 import { Message, SnapshotView, useMe } from './ui';
 
