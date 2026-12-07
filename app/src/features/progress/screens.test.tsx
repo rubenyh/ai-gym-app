@@ -188,7 +188,7 @@ describe('progress screens', () => {
 
   it('Home exposes the level, the coach and a start button in English', async () => {
     await render(<HomeScreen />);
-    expect(screen.getByTestId('level').props.children).toMatch(/Level \d+/);
+    expect(screen.getByText(/^Level \d+$/)).toBeTruthy();
     expect(screen.getByLabelText('Marco')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start empty workout' })).toBeTruthy();
     expect(screen.getByTestId('week-goal')).toBeTruthy();
@@ -197,7 +197,7 @@ describe('progress screens', () => {
   it('Home renders a long planned routine name in full and offers to start it', async () => {
     const longName = 'Upper body hypertrophy block with extra lateral raises and cable work';
     mockProgram = { name: 'Plan', days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, routineId: 'r1' })) };
-    mockRoutine = { id: 'r1', name: longName, archived: false };
+    mockRoutine = { id: 'r1', name: longName, archived: false, exercises: [] };
     await render(<HomeScreen />);
     expect(screen.getAllByText(longName).length).toBeGreaterThan(0);
     for (const node of screen.getAllByText(longName)) expect(node.props.numberOfLines).toBeUndefined();

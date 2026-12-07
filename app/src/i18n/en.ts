@@ -164,6 +164,18 @@ export const en = {
   'rail.petLevel': "{pet} · Level {level}",
   'rail.coachChange': "Coach: {coach} · Change",
   'rail.settings': "{name} · Settings",
+  'home.changeTeam': "{pet}: change your team",
+  'home.petChip': "{pet} · {stage} · Change",
+  'home.xpToNext': "{xp} XP to go",
+  'home.weekDays': "days this week",
+  'home.weekReached': "weekly goal reached!",
+  'home.streakWeeks': { one: "{count} week", other: "{count} weeks" },
+  'home.streakLabel': "meeting your goal",
+  'home.inProgress': "Workout in progress",
+  'home.todayPlanned': "Today",
+  'home.routineMeta': "{exercises} exercises · about {minutes} min",
+  'home.change': "Change",
+  'home.startRoutine': "Start {name}",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

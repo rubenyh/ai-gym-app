@@ -1,7 +1,7 @@
 import type { LoadMode, SessionDoc } from '@/domain/contracts';
 import { parseWeight } from '@/domain/units';
 
-import { goalForWeek, weeklyConsistency } from './consistency';
+import { goalForWeek, weeklyConsistency, weekStreak, type WeekConsistency } from './consistency';
 import { localDateIn, weekStart } from './dates';
 import { completedHistory } from './history';
 import { computeRecords, detectNewPrs } from './records';
@@ -188,5 +188,19 @@ describe('weekly consistency', () => {
     const week = (ss: SessionDoc[]) => weeklyConsistency(ss, goals, '2026-11-15').find((w) => w.weekStart === '2026-11-09')!;
     expect(week([a, c]).achieved).toBe(true);
     expect(week([a]).achieved).toBe(false);
+  });
+});
+
+describe('weekStreak', () => {
+  const w = (achieved: boolean): WeekConsistency => ({ weekStart: '2026-11-02', targetDays: 3, timezone: 'UTC', days: achieved ? 3 : 0, achieved });
+
+  it('counts adjacent achieved weeks; an open current week does not break it', () => {
+    expect(weekStreak([w(false), w(true), w(true), w(false), w(true)])).toBe(2);
+    expect(weekStreak([w(true), w(true), w(true)])).toBe(3);
+  });
+
+  it('is zero without weeks or when last week was missed', () => {
+    expect(weekStreak([])).toBe(0);
+    expect(weekStreak([w(false), w(false), w(true)])).toBe(0);
   });
 });

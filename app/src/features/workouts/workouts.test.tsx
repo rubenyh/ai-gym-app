@@ -10,7 +10,7 @@ import { deletePost, findPostsForSession } from '@/features/community/api';
 import { router } from 'expo-router';
 
 import { ActiveSessionBar } from './active-session-bar';
-import { REPS_REQUIRED } from './common';
+import { REPS_REQUIRED, routineMinutes } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
 import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
@@ -610,5 +610,15 @@ describe('readHistoryPages', () => {
     expect(two.hasMore).toBe(false);
     expect(two.sessions.map((s) => s.id)).toEqual(all.map((s) => s.id));
     expect(history).toHaveBeenLastCalledWith({ limit: 30, before: { completedAt: all[29].completedAt, id: all[29].id } });
+  });
+});
+
+describe('routineMinutes', () => {
+  const ex = (sets: number, restSeconds: number | null) => ({ restSeconds, sets: Array.from({ length: sets }, () => ({})) });
+
+  it('adds about 45 s per set plus its rest, 90 s when unset', () => {
+    // 3 × (45 + 120) + 2 × (45 + 90) = 495 + 270 = 765 s ≈ 13 min
+    expect(routineMinutes({ exercises: [ex(3, 120), ex(2, null)] } as never)).toBe(13);
+    expect(routineMinutes({ exercises: [] })).toBe(1);
   });
 });
