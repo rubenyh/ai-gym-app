@@ -12,6 +12,8 @@ export type AccountSnapshot = {
     displayName: string;
     visibility: 'public' | 'private';
     avatarPath: string | null;
+    coachWho: number;
+    petWho: number;
     updatedAt: string;
   };
   /** `revision` = server revision of the `account_settings` aggregate (absent in local reads). */
@@ -37,6 +39,8 @@ export async function fetchRemoteAccount(userId: string): Promise<AccountSnapsho
       displayName: profile.data.display_name,
       visibility: profile.data.visibility,
       avatarPath: profile.data.avatar_path,
+      coachWho: profile.data.coach_who,
+      petWho: profile.data.pet_who,
       updatedAt: profile.data.updated_at,
     },
     settings: {
@@ -92,7 +96,7 @@ export async function readCachedAccount(db: AccountDb): Promise<AccountSnapshot 
   if (!p || !st) return null;
   const goals = await db.select().from(weeklyGoals).orderBy(weeklyGoals.effectiveWeek);
   return {
-    profile: { id: p.id, handle: p.handle, displayName: p.displayName, visibility: p.visibility, avatarPath: p.avatarPath, updatedAt: p.updatedAt },
+    profile: { id: p.id, handle: p.handle, displayName: p.displayName, visibility: p.visibility, avatarPath: p.avatarPath, coachWho: p.coachWho, petWho: p.petWho, updatedAt: p.updatedAt },
     settings: { weightUnit: st.weightUnit, lengthUnit: st.lengthUnit, timezone: st.timezone, updatedAt: st.updatedAt },
     goals,
   };

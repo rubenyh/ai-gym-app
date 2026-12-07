@@ -361,7 +361,7 @@ describe('review regressions (2026-11-25)', () => {
                      INSERT INTO user_settings VALUES (1, 'kg', 'cm', 'UTC', '2026-11-01T00:00:00Z');
                      INSERT INTO weekly_goals VALUES ('2026-11-02', 3, 'UTC');`);
       const serverDoc: AccountSettingsDoc = {
-        id: userId, displayName: 'Ana', visibility: 'public', weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC',
+        id: userId, displayName: 'Ana', visibility: 'public', coachWho: 0, petWho: 0, weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC',
         weeklyGoals: [{ effectiveWeek: '2026-11-02', targetDays: 3, timezone: 'UTC' }],
       };
       for (let i = 0; i < revision; i++) server.write('account_settings', userId, serverDoc);
@@ -403,7 +403,7 @@ describe('review regressions (2026-11-25)', () => {
       repos.accountSettings.save({ ...input, displayName: 'Offline name' });
       // Account loader refresh with the (older) server snapshot while the edit is pending.
       await cacheAccount(db as never, {
-        profile: { id: userId, handle: 'ana_new', displayName: 'Ana', visibility: 'public', avatarPath: null, updatedAt: '2026-11-02T00:00:00Z' },
+        profile: { id: userId, handle: 'ana_new', displayName: 'Ana', visibility: 'public', avatarPath: null, coachWho: 0, petWho: 0, updatedAt: '2026-11-02T00:00:00Z' },
         settings: { weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC', updatedAt: '2026-11-02T00:00:00Z', revision: 2 },
         goals: serverDoc.weeklyGoals,
       });
@@ -423,7 +423,7 @@ describe('review regressions (2026-11-25)', () => {
     it('a synced account is refreshed from the server snapshot, but never to an older revision than a pull applied', async () => {
       const { repos, serverDoc, db } = withAccount();
       const snap = (revision: number, displayName: string) => ({
-        profile: { id: userId, handle: 'ana', displayName, visibility: 'public' as const, avatarPath: null, updatedAt: '2026-11-02T00:00:00Z' },
+        profile: { id: userId, handle: 'ana', displayName, visibility: 'public' as const, avatarPath: null, coachWho: 0, petWho: 0, updatedAt: '2026-11-02T00:00:00Z' },
         settings: { weightUnit: 'kg' as const, lengthUnit: 'cm' as const, timezone: 'UTC', updatedAt: '2026-11-02T00:00:00Z', revision },
         goals: serverDoc.weeklyGoals,
       });

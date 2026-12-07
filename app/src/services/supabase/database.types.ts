@@ -404,28 +404,34 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null
+          coach_who: number
           created_at: string
           display_name: string
           handle: string
           id: string
+          pet_who: number
           updated_at: string
           visibility: Database["public"]["Enums"]["profile_visibility"]
         }
         Insert: {
           avatar_path?: string | null
+          coach_who?: number
           created_at?: string
           display_name: string
           handle: string
           id?: string
+          pet_who?: number
           updated_at?: string
           visibility?: Database["public"]["Enums"]["profile_visibility"]
         }
         Update: {
           avatar_path?: string | null
+          coach_who?: number
           created_at?: string
           display_name?: string
           handle?: string
           id?: string
+          pet_who?: number
           updated_at?: string
           visibility?: Database["public"]["Enums"]["profile_visibility"]
         }

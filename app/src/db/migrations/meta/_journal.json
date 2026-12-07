@@ -29,6 +29,13 @@
       "when": 1796056875914,
       "tag": "0003_ui_celebrations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796622180904,
+      "tag": "0004_team_choice",
+      "breakpoints": true
     }
   ]
 }

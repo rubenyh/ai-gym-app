@@ -39,7 +39,7 @@ select is(
 insert into r values ('pull0', public.sync_pull(0, 500) -> 'changes' -> 0 -> 'doc');
 select is((select v from r where k = 'pull0'),
   jsonb_build_object('id', 'aaaaaaaa-0000-4000-8000-000000000001', 'displayName', 'Alice', 'visibility', 'private',
-    'weightUnit', 'kg', 'lengthUnit', 'cm', 'timezone', 'UTC',
+    'coachWho', 0, 'petWho', 0, 'weightUnit', 'kg', 'lengthUnit', 'cm', 'timezone', 'UTC',
     'weeklyGoals', jsonb_build_array(jsonb_build_object('effectiveWeek', public.week_start(now(), 'UTC'),
       'targetDays', 3, 'timezone', 'UTC'))),
   'pull returns the whole settings document');

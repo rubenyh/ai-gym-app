@@ -3,7 +3,7 @@ import { resolveAccountState } from './account-state';
 
 const USER = 'aaaaaaaa-0000-4000-8000-000000000001';
 const account: AccountSnapshot = {
-  profile: { id: USER, handle: 'ana', displayName: 'Ana', visibility: 'private', avatarPath: null, updatedAt: 't' },
+  profile: { id: USER, handle: 'ana', displayName: 'Ana', visibility: 'private', avatarPath: null, coachWho: 0, petWho: 0, updatedAt: 't' },
   settings: { weightUnit: 'kg', lengthUnit: 'cm', timezone: 'Europe/Madrid', updatedAt: 't' },
   goals: [{ effectiveWeek: '2026-11-23', targetDays: 3, timezone: 'Europe/Madrid' }],
 };
