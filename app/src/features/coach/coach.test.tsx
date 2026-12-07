@@ -10,6 +10,7 @@ import { CoachScreen } from './coach-screen';
 import { DraftReviewScreen } from './draft-review-screen';
 import { coachQueryClient } from './ui';
 
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('@/services/supabase/client', () => ({ supabase: {} }));
 // The character has its own tests; here it only needs to render nothing (the Rive runtime is ESM-only in Jest).
 jest.mock('@/components/characters/characters', () => ({ CoachCharacter: () => null }));

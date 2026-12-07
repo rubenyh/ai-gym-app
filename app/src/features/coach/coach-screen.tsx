@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import type { CoachDraftResponse } from '@/domain/contracts';
 import { useLocalQuery } from '@/db/repositories-context';
 import { useAccount } from '@/features/account/account-provider';
+import { useTeam } from '@/features/account/team';
 import { CoachApiError, coachApiUrl, coachClient } from '@/services/coach-client';
 
 import { fetchTrainingProfile, missingProfileFields } from './profile';
@@ -31,6 +32,7 @@ export function CoachScreen() {
 }
 
 function CoachHome() {
+  const { coach } = useTeam();
   const { state } = useAccount();
   const userId = state.kind === 'ready' ? state.userId : null;
   const offline = useNetInfo().isConnected === false;
@@ -117,7 +119,7 @@ function CoachHome() {
         tone="info"
         text={offline ? 'You are offline. The coach needs a connection; your routines and workouts keep working offline.' : null}
       />
-      <CoachCharacter mood={generating ? 'thinking' : 'idle'} />
+      <CoachCharacter who={coach} mood={generating ? 'thinking' : 'idle'} />
       <ThemedText type="small">Describe what you want. The coach creates a draft; nothing changes until you approve it.</ThemedText>
       <Card>
         <ThemedText type="smallBold">Training profile</ThemedText>

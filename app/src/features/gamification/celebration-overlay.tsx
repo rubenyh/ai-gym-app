@@ -3,7 +3,8 @@ import { Modal, Platform, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CoachCharacter, PetCharacter, petStageName } from '@/components/characters/characters';
+import { CoachCharacter, PetCharacter, petName, petStageName } from '@/components/characters/characters';
+import { useTeam } from '@/features/account/team';
 import { LottieMoment } from '@/components/celebration/lottie-moment';
 import { ThemedText } from '@/components/themed-text';
 import { PressableButton } from '@/components/ui';
@@ -21,12 +22,12 @@ import { useCelebrationQueue } from './use-celebrations';
 
 const STAGE_SIZE = 200;
 
-export function celebrationTitle(item: Celebration, t: Translate): string {
+export function celebrationTitle(item: Celebration, t: Translate, pet = 0): string {
   switch (item.kind) {
     case 'level':
       return t('celebrate.level', { level: item.level });
     case 'pet':
-      return t('celebrate.pet', { name: petStageName(item.stage, t) });
+      return t('celebrate.pet', { pet: petName(pet), name: petStageName(pet, item.stage, t) });
     case 'badge':
       return t('celebrate.badge', { badge: badgeLabel(item.badgeId, t) });
     case 'week':
@@ -87,7 +88,8 @@ function CelebrationMoment({ item, dismissed, onDismiss }: { item: Celebration; 
   const t = useT();
   const reduced = useReducedMotion();
   const pop = useEntering('pop');
-  const title = celebrationTitle(item, t);
+  const team = useTeam();
+  const title = celebrationTitle(item, t, team.pet);
   const titleRef = useRef<ComponentRef<typeof View>>(null);
   const [animationDone, setAnimationDone] = useState(false);
   const onAnimationDone = useCallback(() => setAnimationDone(true), []);
@@ -101,9 +103,9 @@ function CelebrationMoment({ item, dismissed, onDismiss }: { item: Celebration; 
 
   const character =
     item.kind === 'pet' || item.kind === 'level' ? (
-      <PetCharacter stage={item.kind === 'pet' ? item.stage : petStageForLevel(item.level)} mood="celebrating" size={STAGE_SIZE} />
+      <PetCharacter who={team.pet} stage={item.kind === 'pet' ? item.stage : petStageForLevel(item.level)} mood="celebrating" size={STAGE_SIZE} />
     ) : (
-      <CoachCharacter mood="celebrating" size={STAGE_SIZE} />
+      <CoachCharacter who={team.coach} mood="celebrating" size={STAGE_SIZE} />
     );
 
   return (

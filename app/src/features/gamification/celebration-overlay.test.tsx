@@ -9,10 +9,11 @@ import type { Celebration } from './celebrations';
 
 const mockQueue: { current: Celebration | null; dismiss: jest.Mock } = { current: null, dismiss: jest.fn() };
 let mockLocale = 'en-US';
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('./use-celebrations', () => ({ useCelebrationQueue: () => mockQueue }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
-jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -82,7 +83,7 @@ describe('CelebrationOverlay', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     mockQueue.current = { kind: 'pet', stage: 2, key: 'pet:2' };
     await view.rerender(<CelebrationOverlay />);
-    expect(screen.getByText('Rookie grew!')).toBeTruthy();
+    expect(screen.getByText('Roco is now Stone!')).toBeTruthy();
     expect(screen.getByTestId('lottie')).toBeTruthy();
     await pastLockout();
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));

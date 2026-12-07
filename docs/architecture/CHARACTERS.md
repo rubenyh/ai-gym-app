@@ -1,12 +1,21 @@
 # Characters: Rive contract (for the Rive designer)
 
-Status: contract frozen 2026-11-29 (UI identity slice, [design spec](../superpowers/specs/2026-11-29-ui-identity-design.md#characters-rive-contract); decision D-36). Requirements: GAME-02, NFR-06.
+Status: contract frozen 2026-11-29 (UI identity slice, decision D-36); `who` added and `talking` removed 2026-12-06 for the cream and sage redesign (3 coaches, 3 pets chosen in "Tu equipo"). Requirements: GAME-02, NFR-06.
 Code: [`app/src/components/characters/contract.ts`](../../app/src/components/characters/contract.ts) (source of
-truth for the names below), static art in `coach-art.tsx` / `pet-art.tsx`, runtime adapters in
+truth for the names below), static SVG art in `app/assets/characters/` (mapped in `assets.ts`), runtime adapters in
 `rive-character.tsx` (Android/iOS) and `rive-character.web.tsx` (web).
 
-The app has two characters with separate identities: the **coach** (a bearded trainer in a royal-blue shirt with a
-white diagonal stripe, navy trousers, blue/white sneakers) and the **pet** (a kettlebell gym creature that grows).
+The user picks one of three **coaches** and one of three **pets** (stored in the profile, `coach_who` / `pet_who`).
+Style: flat, no outline, big head, expressive eyes, thick arms, one darker shade for shadows. The static SVGs in
+`app/assets/characters/` are the guide for shape, colour and pose, and the reduced-motion / Rive-failure fallback.
+
+| `who` | Coach | Pet (stages 1 → 4, levels 1 / 5 / 10 / 20) |
+| --- | --- | --- |
+| 0 | Marco: beard, sage T-shirt with a cream diagonal stripe, medium skin. Strength, direct | Roco, an atlas stone: pebble → stone → rock → atlas (the moss grows and flowers) |
+| 1 | Vale: ponytail with an ochre band, dark top, sage leggings, brown skin. Consistency, technique | Toby, a dog: puppy → Toby (ribbon) → Toby Pro (bandana) → Champion (medal) |
+| 2 | Don Toño: grey hair, moustache, glasses, sage polo, light skin. Patience, health | Brote, a potted plant: seed → sprout → plant (with a small dumbbell) → flower |
+
+No pet ever gets hurt, wilts or shrinks. Changing coach or pet never resets level or XP.
 You build one `.riv` file per character in the Rive editor. The app only *projects* game state onto the character:
 it sets View Model properties and fires triggers. The character never decides anything (no XP, no levels).
 
@@ -18,7 +27,7 @@ it sets View Model properties and fires triggers. The character never decides an
 - **One state machine per artboard.** Native plays the artboard's default state machine; web plays the artboard's
   first state machine. Keep exactly one so both platforms run the same one.
 - The app binds the View Model by name (`CoachVM` / `PetVM`), using its default instance. Set sensible defaults
-  in that instance (coach `mood` 0, pet `stage` 1).
+  in that instance (`who` 0, coach `mood` 0, pet `stage` 1).
 - Property names are case-sensitive and must match exactly.
 
 ## Coach: `coach.riv`
@@ -27,13 +36,13 @@ it sets View Model properties and fires triggers. The character never decides an
 | --- | --- |
 | Artboard | `Coach` |
 | View Model | `CoachVM` |
+| `who` (number) | `0` Marco · `1` Vale · `2` Don Toño |
 | `mood` (number) | `0` idle (hands on hips) · `1` thinking (holding a notebook) · `2` stern (arms crossed) · `3` proud (flexing) · `4` celebrating (jump) |
-| `talking` (boolean) | `true` while the coach is speaking a tip (mouth movement); `false` otherwise. Reserved: the app never sets it to `true` yet (no screen shows spoken tips), so the file must work with it always `false` |
 | `celebrate` (trigger) | one-shot celebration burst, fired on top of the current mood. Not fired by any screen yet (the wrapper supports it via `celebrateSignal`) |
 | `tap` (trigger) | the user tapped the coach: a small reaction (wave, nod) |
 
 Where the app uses it: Home (small coach next to a one-line tip, `idle`), the Coach tab (`thinking` while a
-draft is being generated, otherwise `idle`), the workout summary (`proud`), and the celebration overlay (`celebrating`, for badge and weekly-goal celebrations; it shows over the summary and over Home, and level and pet-stage celebrations show the pet instead). The logger shows no coach, so `talking` is not driven by anything.
+draft is being generated, otherwise `idle`), the workout summary (`proud`), and the celebration overlay (`celebrating`, for badge and weekly-goal celebrations; it shows over the summary and over Home, and level and pet-stage celebrations show the pet instead).
 
 ## Pet: `pet.riv`
 
@@ -41,13 +50,19 @@ draft is being generated, otherwise `idle`), the workout summary (`proud`), and 
 | --- | --- |
 | Artboard | `Pet` |
 | View Model | `PetVM` |
+| `who` (number) | `0` Roco · `1` Toby · `2` Brote |
 | `stage` (number) | `1`–`4`: the growth stage. Stages come from `petStageLevels` in `app/src/domain/reward-rules.v1.json` (today levels 1 / 5 / 10 / 20). The app clamps to that range. Each stage should look visibly bigger and stronger. |
 | `mood` (number) | `0` idle · `1` happy (trained today) · `2` celebrating |
 | `celebrate` (trigger) | one-shot celebration. Wired today only on the workout summary pet (`mood` `2`): fired once after the screen mounts, or, if `pet.riv` is still loading then, once after it has loaded and the View Model instance is bound. Never repeated on re-render; under reduced motion or static art the drawing pops instead. Level-up and new-stage celebrations are not wired to it (the celebration overlay shows the pet in `mood` `2`) |
 | `tap` (trigger) | the user tapped the pet: a small reaction (bounce, blink) |
 
-Stage names shown in the app (not in the file): Spark, Rookie, Lifter, Titan (Spanish: Chispa, Novato, Forzudo,
-Titán). If the rules gain a stage, the app sends the new number; add art for it and a name key `pet.stageN`.
+Animation (all characters): idle breathing over 2.4 s (scale 1 → 1.03) and a blink every 3–5 s; `tap` squashes and
+bounces (spring `pop`); `celebrate` jumps with 3 ochre sparkles (spring `celebrate`); a new pet stage grows in 600 ms.
+
+Stage names shown in the app (not in the file), per pet: Roco: Guijarro, Canto, Roca, Atlas (English: Pebble, Stone,
+Rock, Atlas); Toby: Cachorro, Toby, Toby Pro, Campeón (Puppy, Toby, Toby Pro, Champion); Brote: Semilla, Brote,
+Planta, Flor (Seed, Sprout, Plant, Flower). If the rules gain a stage, the app sends the new number; add art for it
+and name keys `pet.{who}.stageN`.
 
 ## Display sizes
 
@@ -88,7 +103,7 @@ name against the tables above.
    ```
 
 4. Rebuild the development build (native) or restart `npx expo start --web`, then check every `mood`/`stage`
-   value, `talking`, and both triggers on Android, iOS and web.
+   value for every `who`, and both triggers on Android, iOS and web.
 
 ## Platform notes (checked 2026-11-29 in `node_modules`)
 

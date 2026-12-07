@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { CoachCharacter, PetCharacter } from '@/components/characters/characters';
+import { useTeam } from '@/features/account/team';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { formatWeight, type WeightUnit } from '@/domain/units';
@@ -55,14 +56,15 @@ export function SummaryRewards({ sessionId }: { sessionId: string }) {
 
 /** Celebrating pet and proud coach; the pet's celebrate trigger fires once after mount (design: summary = pet celebrate). */
 function SummaryCharacters({ petStage }: { petStage: number }) {
+  const team = useTeam();
   const [celebrateSignal, setCelebrateSignal] = useState(0);
   // Intentional: the signal must increment after mount so the wrapper treats it as a fresh celebration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setCelebrateSignal(1), []);
   return (
     <View style={styles.characters}>
-      <PetCharacter stage={petStage} mood="celebrating" size={120} celebrateSignal={celebrateSignal} />
-      <CoachCharacter mood="proud" size={96} />
+      <PetCharacter who={team.pet} stage={petStage} mood="celebrating" size={120} celebrateSignal={celebrateSignal} />
+      <CoachCharacter who={team.coach} mood="proud" size={96} />
     </View>
   );
 }

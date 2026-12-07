@@ -6,6 +6,9 @@ const config = getDefaultConfig(__dirname);
 // Rive runtime files bundled as assets (https://rive.app/docs/runtimes/react-native/loading-rive-files).
 config.resolver.assetExts.push('riv');
 
+// Character art: static SVGs drawn by expo-image (not imported as components).
+config.resolver.assetExts.push('svg');
+
 // expo-sqlite on web runs wa-sqlite from a bundled .wasm file.
 config.resolver.assetExts.push('wasm');
 

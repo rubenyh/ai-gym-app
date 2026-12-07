@@ -1,22 +1,32 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { Image } from 'expo-image';
+import { useCallback, useState } from 'react';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { useEntering } from '@/design/motion';
 import { useT } from '@/i18n';
 
-import { RIVE_FILES } from './assets';
-import { CoachArt } from './coach-art';
-import { clampPetStage, riveValues, RIVE_CONTRACT, type CharacterKind, type CoachMood, type PetMood, type RiveValues } from './contract';
-import { petStageName } from './pet';
-import { PetArt } from './pet-art';
+import { COACH_ART, PET_ART, RIVE_FILES } from './assets';
+import {
+  clampPetStage,
+  clampWho,
+  COACH_MOOD,
+  PET_MOOD,
+  riveValues,
+  RIVE_CONTRACT,
+  type CharacterKind,
+  type CoachMood,
+  type PetMood,
+  type RiveValues,
+} from './contract';
+import { coachName, petName, petStageName } from './pet';
 import { RiveCharacter } from './rive-character';
 
-export { petStageName };
+export { coachName, petName, petStageName };
 export type { CoachMood, PetMood };
 
 /*
- * Pet and coach (GAME-02): Rive when the character's .riv is registered in `assets.ts`, otherwise the original
- * static art. Reduced motion, `forceStatic` or any Rive error also show the static art (NFR-06). Animation
+ * Pet and coach (GAME-02): Rive when the character's .riv is registered in `assets.ts`, otherwise the static SVG
+ * art. Reduced motion, `forceStatic` or any Rive error also show the static art (NFR-06). Animation
  * projects game state; it never owns it.
  */
 
@@ -27,7 +37,7 @@ type CharacterProps = {
   celebrateSignal: number;
   forceStatic: boolean;
   size: number;
-  art: ReactNode;
+  art: number;
 };
 
 function Character({ kind, label, values, celebrateSignal, forceStatic, size, art }: CharacterProps) {
@@ -50,7 +60,7 @@ function Character({ kind, label, values, celebrateSignal, forceStatic, size, ar
         accessibilityRole="image"
         accessibilityLabel={label}
         style={frame}>
-        {art}
+        <Image source={art} style={frame} contentFit="contain" accessible={false} />
       </Animated.View>
     );
   }
@@ -72,13 +82,16 @@ function Character({ kind, label, values, celebrateSignal, forceStatic, size, ar
   );
 }
 
+/** `who`: 0 Roco, 1 Toby, 2 Brote. Stage 1–4 comes from the level; mood: idle, happy (trained today), celebrating. */
 export function PetCharacter({
+  who = 0,
   stage,
   mood = 'idle',
   celebrateSignal = 0,
   forceStatic = false,
   size = 160,
 }: {
+  who?: number;
   stage: number;
   mood?: PetMood;
   celebrateSignal?: number;
@@ -86,43 +99,45 @@ export function PetCharacter({
   size?: number;
 }) {
   const t = useT();
+  const pet = clampWho(who);
   const shown = clampPetStage(stage);
   return (
     <Character
       kind="pet"
-      label={t('characters.petLabel', { stage: shown, name: petStageName(shown, t) })}
-      values={riveValues({ kind: 'pet', stage: shown, mood })}
+      label={t('characters.petLabel', { name: petName(pet), stage: shown, stageName: petStageName(pet, shown, t) })}
+      values={riveValues({ kind: 'pet', who: pet, stage: shown, mood })}
       celebrateSignal={celebrateSignal}
       forceStatic={forceStatic}
       size={size}
-      art={<PetArt stage={shown} size={size} />}
+      art={PET_ART[pet][shown - 1][PET_MOOD[mood]]}
     />
   );
 }
 
+/** `who`: 0 Marco, 1 Vale, 2 Don Toño. `mood` is the pose: idle, thinking, stern, proud, celebrating (0–4). */
 export function CoachCharacter({
+  who = 0,
   mood = 'idle',
-  talking = false,
   celebrateSignal = 0,
   size = 96,
   forceStatic = false,
 }: {
+  who?: number;
   mood?: CoachMood;
-  talking?: boolean;
   celebrateSignal?: number;
   size?: number;
   forceStatic?: boolean;
 }) {
-  const t = useT();
+  const coach = clampWho(who);
   return (
     <Character
       kind="coach"
-      label={t('characters.coachLabel')}
-      values={riveValues({ kind: 'coach', mood, talking })}
+      label={coachName(coach)}
+      values={riveValues({ kind: 'coach', who: coach, mood })}
       celebrateSignal={celebrateSignal}
       forceStatic={forceStatic}
       size={size}
-      art={<CoachArt mood={mood} size={size} />}
+      art={COACH_ART[coach][COACH_MOOD[mood]]}
     />
   );
 }

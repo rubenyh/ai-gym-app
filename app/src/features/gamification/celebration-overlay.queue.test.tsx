@@ -34,12 +34,13 @@ const today = localDateIn(new Date(), 'UTC');
 const mockAccount = {
   state: { kind: 'ready', account: { settings: { timezone: 'UTC' }, goals: [{ effectiveWeek: weekStart(today), targetDays: 1, timezone: 'UTC' }] } },
 };
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('@/db/repositories-context', () => ({ useRepositories: () => mockRepos }));
 jest.mock('@/features/account/account-provider', () => ({ useAccount: () => mockAccount }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: 'en-US' }] }));
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
-jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 
 const summary: RewardSummary = {

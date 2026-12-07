@@ -13,8 +13,8 @@ export const PET_MOOD = { idle: 0, happy: 1, celebrating: 2 } as const;
 export type PetMood = keyof typeof PET_MOOD;
 
 export const RIVE_CONTRACT = {
-  coach: { artboard: 'Coach', viewModel: 'CoachVM', numbers: ['mood'], booleans: ['talking'], triggers: ['celebrate', 'tap'] },
-  pet: { artboard: 'Pet', viewModel: 'PetVM', numbers: ['stage', 'mood'], booleans: [], triggers: ['celebrate', 'tap'] },
+  coach: { artboard: 'Coach', viewModel: 'CoachVM', numbers: ['who', 'mood'], booleans: [], triggers: ['celebrate', 'tap'] },
+  pet: { artboard: 'Pet', viewModel: 'PetVM', numbers: ['who', 'stage', 'mood'], booleans: [], triggers: ['celebrate', 'tap'] },
 } as const;
 
 export type CharacterKind = keyof typeof RIVE_CONTRACT;
@@ -22,8 +22,8 @@ export type CharacterKind = keyof typeof RIVE_CONTRACT;
 export type RiveValues = { numbers: Record<string, number>; booleans: Record<string, boolean> };
 
 export type CharacterState =
-  | { kind: 'coach'; mood: CoachMood; talking: boolean }
-  | { kind: 'pet'; stage: number; mood: PetMood };
+  | { kind: 'coach'; who: number; mood: CoachMood }
+  | { kind: 'pet'; who: number; stage: number; mood: PetMood };
 
 /** Pet stage as a 1-based index into `rules.petStageLevels` (count comes from the rules, never hard-coded). */
 export function clampPetStage(stage: number): number {
@@ -31,8 +31,15 @@ export function clampPetStage(stage: number): number {
   return Math.min(Math.max(Math.round(stage), 1), rules.petStageLevels.length);
 }
 
+/** Coaches: 0 Marco, 1 Vale, 2 Don Toño. Pets: 0 Roco, 1 Toby, 2 Brote. Unknown values fall back to 0. */
+export const CHARACTER_COUNT = 3;
+
+export function clampWho(who: number): number {
+  return Number.isInteger(who) && who >= 0 && who < CHARACTER_COUNT ? who : 0;
+}
+
 /** Character state → the View Model property values listed in `RIVE_CONTRACT`. */
 export function riveValues(c: CharacterState): RiveValues {
-  if (c.kind === 'coach') return { numbers: { mood: COACH_MOOD[c.mood] }, booleans: { talking: c.talking } };
-  return { numbers: { stage: clampPetStage(c.stage), mood: PET_MOOD[c.mood] }, booleans: {} };
+  if (c.kind === 'coach') return { numbers: { who: clampWho(c.who), mood: COACH_MOOD[c.mood] }, booleans: {} };
+  return { numbers: { who: clampWho(c.who), stage: clampPetStage(c.stage), mood: PET_MOOD[c.mood] }, booleans: {} };
 }

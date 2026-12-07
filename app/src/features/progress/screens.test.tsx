@@ -33,6 +33,7 @@ const mockRepos = {
   },
 };
 // Same contract as the real hook: re-read on every committed write (subscribe) or dep change.
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('@/db/repositories-context', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect, useMemo, useState } = require('react');
@@ -77,7 +78,7 @@ jest.mock('@/features/account/account-provider', () => ({ useAccount: () => mock
 const mockStart = jest.fn();
 jest.mock('@/features/workouts/start-session', () => ({ useStartSession: () => mockStart, openLogger: jest.fn() }));
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
-jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -188,7 +189,7 @@ describe('progress screens', () => {
   it('Home exposes the level, the coach and a start button in English', async () => {
     await render(<HomeScreen />);
     expect(screen.getByTestId('level').props.children).toMatch(/Level \d+/);
-    expect(screen.getByLabelText('Coach')).toBeTruthy();
+    expect(screen.getByLabelText('Marco')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start empty workout' })).toBeTruthy();
     expect(screen.getByTestId('week-goal')).toBeTruthy();
   });
@@ -216,8 +217,8 @@ describe('progress screens', () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
     expect(screen.getByTestId('summary-xp').props.children.join('')).toBe('+100 XP · Pending sync');
-    expect(screen.getByLabelText(/^Pet, stage/)).toBeTruthy();
-    expect(screen.getByLabelText('Coach')).toBeTruthy();
+    expect(screen.getByLabelText(/^Roco, stage/)).toBeTruthy();
+    expect(screen.getByLabelText('Marco')).toBeTruthy();
   });
 
   it('SummaryRewards counts the XP up to its final value, labelled in Spanish', async () => {

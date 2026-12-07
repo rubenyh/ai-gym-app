@@ -15,6 +15,7 @@ import { useEntering } from '@/design/motion';
 import { useAccount } from '@/features/account/account-provider';
 import { CelebrationOverlay } from '@/features/gamification/celebration-overlay';
 import { openLogger, useStartSession } from '@/features/workouts/start-session';
+import { useTeam } from '@/features/account/team';
 
 import { weeklyConsistency } from './calc/consistency';
 import { isoWeekday, weekStart } from './calc/dates';
@@ -23,6 +24,7 @@ import { useProgressData } from './use-progress-data';
 
 export function HomeScreen() {
   const t = useT();
+  const team = useTeam();
   const { state } = useAccount();
   const name = state.kind === 'ready' ? state.account.profile.displayName : null;
   const { sessions, goals, progression: p, today } = useProgressData();
@@ -59,7 +61,7 @@ export function HomeScreen() {
           </ThemedText>
 
           <Animated.View entering={enter[0]} style={styles.hero}>
-            <PetCharacter stage={p.petStage} mood={trainedToday ? 'happy' : 'idle'} size={180} forceStatic={!focused} />
+            <PetCharacter who={team.pet} stage={p.petStage} mood={trainedToday ? 'happy' : 'idle'} size={180} forceStatic={!focused} />
             <ThemedText type="smallBold" testID="level">
               {t('home.level', { level: p.level })}
             </ThemedText>
@@ -134,7 +136,7 @@ export function HomeScreen() {
                 </>
               )}
               <View style={styles.coachRow}>
-                <CoachCharacter size={64} forceStatic={!focused} />
+                <CoachCharacter who={team.coach} size={64} forceStatic={!focused} />
                 <View style={styles.flex}>
                   <ThemedText type="small" themeColor="textSecondary" testID="coach-tip">
                     {t(tip)}
