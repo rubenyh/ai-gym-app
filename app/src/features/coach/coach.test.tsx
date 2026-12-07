@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { act } from 'react';
 import type { ReactNode } from 'react';
+import { router } from 'expo-router';
 
 import { coachApprovalDoc, type CoachDraftResponse } from '@/domain/contracts';
 import { CoachApiError, coachClient } from '@/services/coach-client';
@@ -17,6 +18,8 @@ jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0
 jest.mock('@/services/supabase/client', () => ({ supabase: {} }));
 // The character has its own tests; here it only needs to render nothing (the Rive runtime is ESM-only in Jest).
 jest.mock('@/components/characters/characters', () => ({ CoachCharacter: () => null, coachName: () => 'Marco' }));
+let mockDesktop = false;
+jest.mock('@/hooks/use-desktop', () => ({ useIsDesktop: () => mockDesktop }));
 jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({ isConnected: true }) }));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({
@@ -253,6 +256,28 @@ describe('coach request (COACH-01)', () => {
     await fireEvent.press(screen.getByLabelText('Send'));
     await waitFor(() => expect(client.createDraft).toHaveBeenCalledTimes(2));
     expect(client.createDraft.mock.calls[1][0].preferencesText).toBe('Build me a program for legs\nWhich movements hurt your knee? Lunges');
+  });
+});
+
+describe('desktop coach panel', () => {
+  afterEach(() => {
+    mockDesktop = false;
+  });
+
+  it('opens the ready proposal in the side panel without leaving the chat, and closes it', async () => {
+    mockDesktop = true;
+    client.createDraft.mockResolvedValueOnce(readyDraft);
+    client.getDraft.mockResolvedValue(readyDraft);
+    await render(<CoachScreen chat={instantChat} />);
+    expect(screen.getByText("Marco's proposal")).toBeTruthy();
+    await ask('Build me a program for legs');
+    expect(await screen.findByText('Your new program')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    client.cancelDraft.mockResolvedValueOnce({ ...readyDraft, status: 'cancelled' });
+    await fireEvent.press(screen.getByText('Discard'));
+    await waitFor(() => expect(client.cancelDraft).toHaveBeenCalledWith(DRAFT_ID));
+    expect(await screen.findByText("Marco's proposal")).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
   });
 });
 

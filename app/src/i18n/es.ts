@@ -449,4 +449,6 @@ export const es: Record<MessageKey, Message> = {
   'feed.privateText': "Solo tú las ves hasta que eliges \"Publicar\". Tu peso corporal y tus datos del coach nunca se publican.",
   'feed.findTitle': "Encuentra personas",
   'feed.findText': "Busca por nombre o usuario y sigue a quien quieras. Las cuentas privadas aprueban cada solicitud.",
+  'coach.panelTitle': "Propuesta de {coach}",
+  'coach.panelEmpty': "Cuando pidas un programa, la propuesta aparece aquí para que la revises, la edites y la apruebes.",
 };

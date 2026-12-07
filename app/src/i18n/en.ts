@@ -450,6 +450,8 @@ export const en = {
   'feed.privateText': "Only you see them until you choose \"Publish\". Your body weight and your coach data are never published.",
   'feed.findTitle': "Find people",
   'feed.findText': "Search by name or username and follow whoever you like. Private accounts approve each request.",
+  'coach.panelTitle': "{coach}'s proposal",
+  'coach.panelEmpty': "When you ask for a program, the proposal shows up here so you can review, edit and approve it.",
 } as const satisfies Record<string, Message>;
 
 export type MessageKey = keyof typeof en;

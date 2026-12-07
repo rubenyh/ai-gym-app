@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -31,21 +31,51 @@ export function DraftReviewScreen() {
   );
 }
 
+/**
+ * Where the review is shown: its own route (closing goes back), or embedded in the desktop coach panel (HANDOFF
+ * WebCoach: the proposal stays in the right panel; closing hides it and the chat stays put).
+ */
+const DraftHost = createContext<{ embedded: boolean; close: () => void }>({ embedded: false, close: () => router.back() });
+
+/** Desktop coach panel: the same review, approve and discard flow without leaving the chat. */
+export function DraftPanel({ draftId, onClose }: { draftId: string; onClose: () => void }) {
+  return (
+    <DraftHost.Provider value={{ embedded: true, close: onClose }}>
+      <DraftLoader key={draftId} draftId={draftId} />
+    </DraftHost.Provider>
+  );
+}
+
 function Shell({ children, footer, badge }: { children: ReactNode; footer?: ReactNode; badge?: { label: string; active: boolean } }) {
   const t = useT();
   const theme = useTheme();
+  const { embedded } = useContext(DraftHost);
+  const badgeView = badge ? (
+    <View style={[styles.badge, { backgroundColor: badge.active ? theme.brand : theme.warmSoft }]}>
+      <ThemedText style={[styles.badgeText, { color: badge.active ? theme.onBrand : theme.text }]}>{badge.label}</ThemedText>
+    </View>
+  ) : null;
+  if (embedded)
+    return (
+      <View style={styles.flex}>
+        <View style={styles.panelHead}>
+          <ThemedText accessibilityRole="header" style={[styles.panelTitle, styles.flex]}>
+            {t('draft.title')}
+          </ThemedText>
+          {badgeView}
+        </View>
+        <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+        {footer ? <View style={[styles.panelFooter, { borderTopColor: theme.border }]}>{footer}</View> : null}
+      </View>
+    );
   return (
     <ThemedView style={styles.flex}>
       <Stack.Screen
         options={{
           title: t('draft.title'),
-          headerRight: badge
-            ? () => (
-                <View style={[styles.badge, { backgroundColor: badge.active ? theme.brand : theme.warmSoft }]}>
-                  <ThemedText style={[styles.badgeText, { color: badge.active ? theme.onBrand : theme.text }]}>{badge.label}</ThemedText>
-                </View>
-              )
-            : undefined,
+          headerRight: badgeView ? () => badgeView : undefined,
         }}
       />
       <SafeAreaView style={styles.flex} edges={['left', 'right', 'bottom']}>
@@ -60,6 +90,7 @@ function Shell({ children, footer, badge }: { children: ReactNode; footer?: Reac
 
 function DraftLoader({ draftId }: { draftId: string }) {
   const t = useT();
+  const { close } = useContext(DraftHost);
   const query = useQuery({
     queryKey: draftKey(draftId),
     queryFn: () => coachClient.getDraft(draftId),
@@ -86,7 +117,7 @@ function DraftLoader({ draftId }: { draftId: string }) {
       : d.status === 'cancelled' ? t('draft.cancelled')
       : (d.error ? coachErrorText(d.error, t) : (d.clarification?.question ?? t('draft.cannotReview')));
     return (
-      <Shell footer={<PressableButton variant="secondary" label={t('draft.backToChat')} onPress={() => router.back()} />}>
+      <Shell footer={<PressableButton variant="secondary" label={t('draft.backToChat')} onPress={close} />}>
         <ThemedText>{text}</ThemedText>
       </Shell>
     );
@@ -104,6 +135,7 @@ function DraftEditor({ draft, initial }: { draft: CoachDraftResponse; initial: C
   const theme = useTheme();
   const { coach } = useTeam();
   const repos = useRepositories();
+  const { close } = useContext(DraftHost);
   const [content, setContent] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +156,7 @@ function DraftEditor({ draft, initial }: { draft: CoachDraftResponse; initial: C
     mutationFn: () => coachClient.cancelDraft(draft.draftId),
     onSuccess: (r) => {
       coachQueryClient.setQueryData(draftKey(draft.draftId), r);
-      router.back();
+      close();
     },
     onError: (e) => setError(e instanceof CoachApiError ? coachErrorText(e, t) : t('draft.cancelError')),
   });
@@ -175,7 +207,7 @@ function DraftEditor({ draft, initial }: { draft: CoachDraftResponse; initial: C
           <ThemedText style={[styles.bannerText, { color: theme.onBrand }]}>{synced ? t('draft.synced') : t('draft.pendingSync')}</ThemedText>
         </View>
       </View>
-      <PressableButton variant="secondary" label={t('draft.backToChat')} onPress={() => router.back()} />
+      <PressableButton variant="secondary" label={t('draft.backToChat')} onPress={close} />
     </>
   ) : (
     <>
@@ -303,6 +335,10 @@ function NumField({ label, a11y, value, onChange }: { label: string; a11y: strin
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   content: { gap: 12, padding: spacing.screenPhone, paddingTop: 14, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 8 },
+  panelTitle: { fontFamily: 'Nunito_900Black', fontSize: 18, lineHeight: 24 },
+  panelContent: { gap: 12, paddingHorizontal: 18, paddingBottom: 14 },
+  panelFooter: { gap: 10, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, borderTopWidth: borderWidth },
   footer: { gap: 10, paddingHorizontal: spacing.screenPhone, paddingTop: 12, paddingBottom: 14, borderTopWidth: borderWidth },
   row: { flexDirection: 'row', gap: 10 },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginHorizontal: 8 },

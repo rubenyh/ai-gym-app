@@ -16,12 +16,14 @@ import { useLocalQuery } from '@/db/repositories-context';
 import { borderWidth, minTouchTarget } from '@/design/tokens';
 import { useAccount } from '@/features/account/account-provider';
 import { useTeam } from '@/features/account/team';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale, useT, type MessageKey } from '@/i18n';
 import { CoachApiError, coachApiUrl, coachClient } from '@/services/coach-client';
 
 import { draftMinutes } from './approval';
 import { exampleCoachChat, type ChatTurn, type CoachChat } from './chat';
+import { DraftPanel } from './draft-review-screen';
 import { fetchTrainingProfile, missingProfileFields } from './profile';
 import { coachErrorText, CoachQueryProvider, coachQueryClient, draftKey, profileKey } from './ui';
 
@@ -69,6 +71,18 @@ function CoachHome({ chat }: { chat: CoachChat }) {
   const lastRequest = useRef<DraftRequest | null>(null);
   const polledDone = useRef(new Set<string>());
   const scroll = useRef<ScrollViewInstance>(null);
+  // Desktop: the latest proposal stays open in the right panel until closed; "Revisar y aprobar" reopens any of them.
+  const desktop = useIsDesktop();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [closed, setClosed] = useState<string | null>(null);
+  const latestDraft = [...messages].reverse().find((m) => m.draftId)?.draftId ?? null;
+  const shown = picked ?? latestDraft;
+  const panelDraft = desktop && shown && shown !== closed ? shown : null;
+  const review = (draftId: string) => {
+    if (!desktop) return router.push(`/coach-draft/${draftId}`);
+    setPicked(draftId);
+    setClosed(null);
+  };
 
   const push = (m: Omit<Msg, 'id'>) => setMessages((list) => [...list, { ...m, id: randomUUID() }]);
 
@@ -176,6 +190,8 @@ function CoachHome({ chat }: { chat: CoachChat }) {
 
   const newChat = () => {
     setMessages([]);
+    setPicked(null);
+    setClosed(null);
     setClarification(null);
     setError(null);
     setRetryFailed(false);
@@ -198,7 +214,8 @@ function CoachHome({ chat }: { chat: CoachChat }) {
   const cannotSend = busy || offline || !input.trim();
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={[styles.flex, desktop && styles.row]} edges={['top', 'left', 'right']}>
+        <View style={styles.flex}>
         <View style={[styles.header, { backgroundColor: theme.backgroundElement, borderBottomColor: theme.border }]}>
           <View style={[styles.avatar, { backgroundColor: theme.brandSoft }]} aria-hidden>
             <CoachCharacter who={coach} mood={busy ? 'thinking' : 'idle'} size={46} />
@@ -282,7 +299,7 @@ function CoachHome({ chat }: { chat: CoachChat }) {
                     {m.profileButton ? (
                       <PressableButton variant="secondary" label={t('coach.updateProfile')} onPress={() => router.push('/coach-draft/profile')} />
                     ) : null}
-                    {m.draftId ? <ProposalCard draftId={m.draftId} /> : null}
+                    {m.draftId ? <ProposalCard draftId={m.draftId} onReview={review} /> : null}
                   </Bubble>
                 ))}
                 {busy ? <Typing coach={name} long={generating} /> : null}
@@ -327,6 +344,29 @@ function CoachHome({ chat }: { chat: CoachChat }) {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
+        </View>
+        {desktop ? (
+          <View style={[styles.aside, { backgroundColor: theme.backgroundElement, borderLeftColor: theme.border }]}>
+            {panelDraft ? (
+              <DraftPanel draftId={panelDraft} onClose={() => {
+                  setClosed(panelDraft);
+                  setPicked(null);
+                }} />
+            ) : (
+              <View style={styles.asideEmpty}>
+                <ThemedText accessibilityRole="header" style={styles.asideTitle}>
+                  {t('coach.panelTitle', { coach: name })}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" style={styles.small}>
+                  {t('coach.panelEmpty')}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" style={styles.small}>
+                  {t('coach.approvalNote', { coach: name })}
+                </ThemedText>
+              </View>
+            )}
+          </View>
+        ) : null}
       </SafeAreaView>
     </ThemedView>
   );
@@ -371,7 +411,7 @@ function Typing({ coach, long }: { coach: string; long: boolean }) {
 }
 
 /** HANDOFF §3 PlanProposalCard (compact): draft badge, title, days · minutes, "Revisar y aprobar". */
-function ProposalCard({ draftId }: { draftId: string }) {
+function ProposalCard({ draftId, onReview }: { draftId: string; onReview: (draftId: string) => void }) {
   const t = useT();
   const theme = useTheme();
   const { data } = useQuery({ queryKey: draftKey(draftId), queryFn: () => coachClient.getDraft(draftId), enabled: false });
@@ -387,12 +427,16 @@ function ProposalCard({ draftId }: { draftId: string }) {
       <ThemedText themeColor="textSecondary" style={styles.cardMeta}>
         {t('coach.cardMeta', { days: data.draft.days.length, minutes: draftMinutes(data.draft) })}
       </ThemedText>
-      {status === 'ready' ? <PressableButton label={t('coach.review')} onPress={() => router.push(`/coach-draft/${draftId}`)} /> : null}
+      {status === 'ready' ? <PressableButton label={t('coach.review')} onPress={() => onReview(draftId)} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  aside: { width: 360, borderLeftWidth: borderWidth },
+  asideEmpty: { gap: 10, padding: 18 },
+  asideTitle: { fontFamily: 'Nunito_900Black', fontSize: 18, lineHeight: 24 },
   flex: { flex: 1, minWidth: 0 },
   unavailable: { padding: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: borderWidth },
