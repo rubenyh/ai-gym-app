@@ -114,7 +114,7 @@ export function SummaryScreen({ sessionId }: { sessionId: string }) {
       <View style={styles.tiles}>
         <StatTile label={t('summary.duration')} value={formatClock(stats.durationMs)} />
         {/* Unit on its own line: "855 kg·reps" broke mid-word ("kg·re / ps") in a 390 px tile. */}
-        <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} hint={volumeUnit(unit)} />
+        <StatTile label={t('summary.volume')} value={formatVolumeValue(stats.volumeGramReps, unit)} unit={volumeUnit(unit)} />
         <StatTile label={t('summary.sets')} value={String(stats.sets)} />
       </View>
       <ThemedText type="smallBold" accessibilityRole="header">

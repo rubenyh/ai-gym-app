@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     minWidth: 44,
     paddingHorizontal: 16,
-    borderRadius: radii.lg,
+    borderRadius: radii.pill,
     borderWidth,
     justifyContent: 'center',
     alignItems: 'center',

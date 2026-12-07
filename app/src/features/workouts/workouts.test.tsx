@@ -539,11 +539,11 @@ describe('SummaryScreen', () => {
     expect(screen.getByText('Serie 1: 8 reps × 60 kg')).toBeTruthy();
   });
 
-  it('shows the volume unit on its own line so it never breaks mid-word', async () => {
+  it('shows the volume with a small inline unit on one line', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('480')).toBeTruthy();
-    expect(screen.getByText('kg·reps')).toBeTruthy();
+    expect(screen.getByText(' kg·reps')).toBeTruthy();
+    expect(screen.getByLabelText(/480 kg·reps$/)).toBeTruthy();
   });
 
   it('wraps a long Spanish title and labels every action in Spanish', async () => {

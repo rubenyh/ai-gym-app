@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { clampProgress } from './xp-bar';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const STROKE = 10;
+const STROKE = 7;
 
 export function ProgressRing({
   value,
@@ -46,7 +46,7 @@ export function ProgressRing({
       accessibilityValue={{ min: 0, max: safeMax, now }}
       style={{ width: size, height: size }}>
       <Svg width={size} height={size} style={styles.svg}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={theme.backgroundSelected} strokeWidth={STROKE} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={theme.track} strokeWidth={STROKE} fill="none" />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
