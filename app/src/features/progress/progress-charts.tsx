@@ -25,7 +25,18 @@ function bar(x: number, y: number, w: number, base: number): string {
  * HANDOFF Progreso "Constancia": days trained per week (oldest left) against a dashed goal line. Weeks that met their
  * goal use the brand color; the others a soft green, never red (no guilt). Counts sit under the bars.
  */
-export function ConsistencyChart({ weeks, label, goalLabel }: { weeks: readonly WeekConsistency[]; label: string; goalLabel: string }) {
+export function ConsistencyChart({
+  weeks,
+  label,
+  goalLabel,
+  slots = 8,
+}: {
+  weeks: readonly WeekConsistency[];
+  label: string;
+  goalLabel: string;
+  /** Bar positions; the newest week always takes the last one. */
+  slots?: number;
+}) {
   const theme = useTheme();
   const [width, onLayout] = useWidth();
   const height = 86;
@@ -33,10 +44,10 @@ export function ConsistencyChart({ weeks, label, goalLabel }: { weeks: readonly 
   const base = height - 2;
   const goal = weeks[weeks.length - 1]?.targetDays ?? 0;
   const max = Math.max(goal, ...weeks.map((w) => w.days), 1);
-  const slot = width / 8;
+  const slot = width / slots;
   const barWidth = Math.min(28, slot * 0.7);
   const y = (v: number) => base - (v / max) * (base - top);
-  const offset = 8 - weeks.length; // right-align: the current week is always the last slot
+  const offset = slots - weeks.length; // right-align: the current week is always the last slot
   let met = '';
   let missed = '';
   weeks.forEach((w, i) => {
@@ -74,7 +85,7 @@ export function ConsistencyChart({ weeks, label, goalLabel }: { weeks: readonly 
         ) : null}
       </View>
       <View style={styles.counts} aria-hidden importantForAccessibility="no-hide-descendants">
-        {Array.from({ length: 8 }, (_, i) => {
+        {Array.from({ length: slots }, (_, i) => {
           const w = weeks[i - offset];
           return (
             <ThemedText key={i} themeColor="textSecondary" style={styles.count}>

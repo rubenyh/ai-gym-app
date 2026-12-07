@@ -406,7 +406,7 @@ export const en = {
   'progress.nextStage': "Becomes {stage} at level {level}",
   'progress.finalStage': "Already at its final stage",
   'progress.pendingXp': "+{xp} XP waiting for confirmation",
-  'progress.consistency': "Consistency · last 8 weeks",
+  'progress.consistency': "Consistency · last {weeks} weeks",
   'progress.streak': "Streak {count}",
   'progress.goal': "goal {days}",
   'progress.consistencyLabel': "Days trained per week: {days}. Goal met in {met} of {total} weeks",

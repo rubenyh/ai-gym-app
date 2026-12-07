@@ -405,7 +405,7 @@ export const es: Record<MessageKey, Message> = {
   'progress.nextStage': "Se vuelve {stage} en el nivel {level}",
   'progress.finalStage': "Ya está en su etapa final",
   'progress.pendingXp': "+{xp} XP pendientes de confirmar",
-  'progress.consistency': "Constancia · últimas 8 semanas",
+  'progress.consistency': "Constancia · últimas {weeks} semanas",
   'progress.streak': "Racha {count}",
   'progress.goal': "meta {days}",
   'progress.consistencyLabel': "Días entrenados por semana: {days}. Meta cumplida en {met} de {total} semanas",

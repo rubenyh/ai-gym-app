@@ -1,13 +1,14 @@
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { borderWidth, layout, typography } from '@/design/tokens';
+import { borderWidth, typography } from '@/design/tokens';
+import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Caption label over a tabular number (20 phone / 30 desktop) with a small unit (inline, or below when long); the number never wraps. */
 export function StatTile({ label, value, unit, unitBelow = false }: { label: string; value: string; unit?: string; unitBelow?: boolean }) {
   const theme = useTheme();
-  const desktop = useWindowDimensions().width >= layout.railBreakpoint;
+  const desktop = useIsDesktop();
   const size = desktop ? { fontSize: 30, lineHeight: 36 } : { fontSize: 20, lineHeight: 26 };
   return (
     <View
