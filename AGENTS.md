@@ -72,7 +72,7 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 | API isolation tests | `set -a; eval "$(supabase status -o env)"; set +a; node --test supabase/tests/api/*.test.mjs` | passes; refuses non-local URLs |
 | DB lint | `supabase db lint --local --level warning` | no errors |
 | DB types | `supabase gen types typescript --local --schema public > app/src/services/supabase/database.types.ts` | regenerate after each migration |
-| Local SQLite migrations | `npm run db:generate` (in `app/`) | Drizzle; regenerate after editing `app/src/db/schema.ts` |
+| Local SQLite migrations | `npm run db:generate` (in `app/`) | Drizzle; regenerate after editing `app/src/db/schema.ts`. `migrations.js` inlines the SQL, so restart a running dev server with `npx expo start --clear` or Metro keeps serving the old migration (seen 2026-12-07) |
 | Catalog import | `node scripts/import-exercises.mjs <clone-of-exercises-dataset>` (in `app/`) | writes `assets/catalog/exercises.v1.json` (metadata only, pinned SHA in ATTRIBUTION.md) |
 | Lottie build | `node scripts/build-lottie.mjs` (in `app/`) | writes `assets/lottie/*.json` from `src/design/tokens.ts` palette; run 2026-11-29, second run produces no diff |
 | Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 11 tests; real engine + repositories vs local stack; refuses non-local URLs |
