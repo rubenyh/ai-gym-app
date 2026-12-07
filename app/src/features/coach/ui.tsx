@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import type { MessageKey, Translate } from '@/i18n';
 
 /**
  * Coach requests are online-only (TanStack Query, never a training cache). One client shared by the coach
@@ -15,6 +16,23 @@ export const coachQueryClient = new QueryClient({ defaultOptions: { queries: { r
 
 export function CoachQueryProvider({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={coachQueryClient}>{children}</QueryClientProvider>;
+}
+
+const ERROR_KEYS: Record<string, MessageKey> = {
+  network: 'coach.err.network',
+  unauthorized: 'coach.err.unauthorized',
+  bad_response: 'coach.err.badResponse',
+  coach_unavailable: 'coach.unavailable',
+  timeout: 'coach.err.timeout',
+  rate_limited: 'coach.err.rateLimited',
+  budget_exhausted: 'coach.err.budget',
+  invalid_model_output: 'coach.err.invalidOutput',
+};
+
+/** Known client and coach-API error codes in the app language; anything else keeps the server's own message. */
+export function coachErrorText(error: { code: string; message: string }, t: Translate): string {
+  const key = ERROR_KEYS[error.code];
+  return key ? t(key) : error.message;
 }
 
 export const draftKey = (draftId: string) => ['coach', 'draft', draftId] as const;

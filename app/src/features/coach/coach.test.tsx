@@ -5,7 +5,10 @@ import type { ReactNode } from 'react';
 import { coachApprovalDoc, type CoachDraftResponse } from '@/domain/contracts';
 import { CoachApiError, coachClient } from '@/services/coach-client';
 
+import { createTranslator } from '@/i18n';
+
 import { changeSummary } from './approval';
+import { exampleReply, type CoachChat } from './chat';
 import { CoachScreen } from './coach-screen';
 import { DraftReviewScreen } from './draft-review-screen';
 import { coachQueryClient } from './ui';
@@ -13,7 +16,7 @@ import { coachQueryClient } from './ui';
 jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('@/services/supabase/client', () => ({ supabase: {} }));
 // The character has its own tests; here it only needs to render nothing (the Rive runtime is ESM-only in Jest).
-jest.mock('@/components/characters/characters', () => ({ CoachCharacter: () => null }));
+jest.mock('@/components/characters/characters', () => ({ CoachCharacter: () => null, coachName: () => 'Marco' }));
 jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({ isConnected: true }) }));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({
@@ -22,6 +25,7 @@ jest.mock('expo-crypto', () => ({
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
   router: { push: jest.fn(), back: jest.fn() },
+  Stack: { Screen: () => null },
   useLocalSearchParams: () => ({ draftId: 'aaaaaaaa-0000-4000-8000-000000000001' }),
 }));
 jest.mock('@/features/account/account-provider', () => ({
@@ -92,8 +96,9 @@ describe('draft review (COACH-02)', () => {
     await screen.findByText('Approve and activate');
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
 
+    await fireEvent.press(screen.getByText('Edit'));
     await fireEvent.changeText(screen.getByLabelText('Push-up sets'), '4');
-    await fireEvent.press(screen.getByText('Remove Inverted Row'));
+    await fireEvent.press(screen.getByLabelText('Remove Inverted Row'));
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText('Approve and activate'));
@@ -113,7 +118,8 @@ describe('draft review (COACH-02)', () => {
   it('rejects invalid edits without applying anything', async () => {
     client.getDraft.mockResolvedValue(readyDraft);
     await render(<DraftReviewScreen />);
-    await fireEvent.changeText(await screen.findByLabelText('Push-up min reps'), '20');
+    await fireEvent.press(await screen.findByText('Edit'));
+    await fireEvent.changeText(screen.getByLabelText('Push-up min reps'), '20');
     await fireEvent.press(screen.getByText('Approve and activate'));
     expect(screen.getByText(/minimum reps must not exceed maximum reps/)).toBeTruthy();
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
@@ -123,7 +129,7 @@ describe('draft review (COACH-02)', () => {
     client.getDraft.mockResolvedValue(readyDraft);
     client.cancelDraft.mockResolvedValue({ ...readyDraft, status: 'cancelled' });
     await render(<DraftReviewScreen />);
-    await fireEvent.press(await screen.findByText('Cancel draft'));
+    await fireEvent.press(await screen.findByText('Discard'));
     await waitFor(() => expect(client.cancelDraft).toHaveBeenCalledWith(DRAFT_ID));
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
   });
@@ -149,23 +155,37 @@ describe('draft review (COACH-02)', () => {
   });
 });
 
+// The example chat without its delay: program requests go to the real draft flow, the rest get canned answers.
+const instantChat: CoachChat = { reply: async ({ text, hasActiveProgram, locale }) => exampleReply(text, hasActiveProgram, locale) };
+
+async function ask(text: string) {
+  await fireEvent.changeText(screen.getByLabelText('Write to Marco…'), text);
+  await fireEvent.press(screen.getByLabelText('Send'));
+}
+
 describe('coach request (COACH-01)', () => {
+  it('answers a free question with a labelled example and creates no draft', async () => {
+    await render(<CoachScreen chat={instantChat} />);
+    await ask('My knee hurts when I squat');
+    expect(await screen.findByText('Example reply')).toBeTruthy();
+    expect(screen.getByText(/stop that exercise/)).toBeTruthy();
+    expect(client.createDraft).not.toHaveBeenCalled();
+  });
+
   it('keeps the request after a failure and retries with a new request ID', async () => {
     client.createDraft.mockResolvedValue({
       ...readyDraft, status: 'failed', draft: null,
       error: { code: 'invalid_model_output', message: 'The coach could not produce a valid program.', retryable: true },
     });
-    await render(<CoachScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Your request'), 'More back please');
-    await fireEvent.press(screen.getByText('Generate draft'));
-    expect(await screen.findByText('The coach could not produce a valid program.')).toBeTruthy();
-    expect(screen.getByLabelText('Your request').props.value).toBe('More back please');
+    await render(<CoachScreen chat={instantChat} />);
+    await ask('Build me a program with more back');
+    expect(await screen.findByText(/could not produce a valid program/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Try again'));
     await waitFor(() => expect(client.createDraft).toHaveBeenCalledTimes(2));
     const [a, b] = client.createDraft.mock.calls.map((c) => c[0]);
-    expect(a.preferencesText).toBe('More back please');
-    expect(b.preferencesText).toBe('More back please');
+    expect(a.preferencesText).toBe('Build me a program with more back');
+    expect(b.preferencesText).toBe('Build me a program with more back');
     expect(a.requestId).not.toBe(b.requestId);
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
   });
@@ -173,11 +193,11 @@ describe('coach request (COACH-01)', () => {
   it('reuses the request ID after a network error so the server deduplicates', async () => {
     client.createDraft.mockRejectedValueOnce(new CoachApiError('network', 'Could not reach the coach.', true));
     client.createDraft.mockResolvedValueOnce(readyDraft);
-    await render(<CoachScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Your request'), 'Two days');
-    await fireEvent.press(screen.getByText('Generate draft'));
+    await render(<CoachScreen chat={instantChat} />);
+    await ask('Build me a two day program');
     await fireEvent.press(await screen.findByText('Try again'));
-    expect(await screen.findByText('Review draft')).toBeTruthy();
+    expect(await screen.findByText('Review and approve')).toBeTruthy();
+    expect(screen.getByText('Two day plan')).toBeTruthy();
     const [a, b] = client.createDraft.mock.calls.map((c) => c[0]);
     expect(a.requestId).toBe(b.requestId);
     expect(mockRepos.programs.applyCoachApproval).not.toHaveBeenCalled();
@@ -190,9 +210,8 @@ describe('coach request (COACH-01)', () => {
       client.createDraft.mockResolvedValueOnce(pending);
       client.getDraft.mockResolvedValue(pending);
       client.createDraft.mockResolvedValueOnce(readyDraft);
-      await render(<CoachScreen />);
-      await fireEvent.changeText(screen.getByLabelText('Your request'), 'Two days');
-      await fireEvent.press(screen.getByText('Generate draft'));
+      await render(<CoachScreen chat={instantChat} />);
+      await ask('Build me a two day program');
       await act(async () => {
         jest.advanceTimersByTime(121_000);
       });
@@ -209,32 +228,39 @@ describe('coach request (COACH-01)', () => {
     client.createDraft.mockRejectedValueOnce(new CoachApiError('timeout', 'The coach took too long. Try again.', true, 504));
     client.createDraft.mockRejectedValueOnce(new CoachApiError('rate_limited', 'Too many coach requests.', true, 429));
     client.createDraft.mockResolvedValueOnce(readyDraft);
-    await render(<CoachScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Your request'), 'Two days');
-    await fireEvent.press(screen.getByText('Generate draft'));
+    await render(<CoachScreen chat={instantChat} />);
+    await ask('Build me a two day program');
     await fireEvent.press(await screen.findByText('Try again'));
-    expect(await screen.findByText('Too many coach requests.')).toBeTruthy();
+    expect(await screen.findByText(/Too many coach requests/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Try again'));
-    expect(await screen.findByText('Review draft')).toBeTruthy();
+    expect(await screen.findByText('Review and approve')).toBeTruthy();
     const [a, b, c] = client.createDraft.mock.calls.map((x) => x[0]);
     expect(a.requestId).toBe(b.requestId);
     expect(c.requestId).not.toBe(b.requestId);
-    expect(screen.getByLabelText('Your request').props.value).toBe('Two days');
+    expect(c.preferencesText).toBe('Build me a two day program');
   });
 
-  it('shows a clarification as one focused question', async () => {
+  it('asks a clarification in the chat and sends the answer with the original request', async () => {
     client.createDraft.mockResolvedValue({
       ...readyDraft, status: 'needs_input', draft: null,
       clarification: { field: 'limitations', question: 'Which movements hurt your knee?' },
     });
-    await render(<CoachScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Your request'), 'Legs');
-    await fireEvent.press(screen.getByText('Generate draft'));
+    await render(<CoachScreen chat={instantChat} />);
+    await ask('Build me a program for legs');
     expect(await screen.findByText('Which movements hurt your knee?')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Your answer'), 'Lunges');
-    await fireEvent.press(screen.getByText('Send answer'));
+    expect(screen.getByText('Update profile')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Write to Marco…'), 'Lunges');
+    await fireEvent.press(screen.getByLabelText('Send'));
     await waitFor(() => expect(client.createDraft).toHaveBeenCalledTimes(2));
-    expect(client.createDraft.mock.calls[1][0].preferencesText).toBe('Legs\nWhich movements hurt your knee? Lunges');
+    expect(client.createDraft.mock.calls[1][0].preferencesText).toBe('Build me a program for legs\nWhich movements hurt your knee? Lunges');
+  });
+});
+
+describe('example chat routing', () => {
+  it('sends program requests to the draft flow and adjusts only with an active program', () => {
+    expect(exampleReply('Ármame un programa de 4 días', false, 'es')).toEqual({ kind: 'draft', mode: 'create' });
+    expect(exampleReply('Ajusta mi programa', true, 'es')).toEqual({ kind: 'draft', mode: 'adjust' });
+    expect(exampleReply('¿Cuánto le subo a la sentadilla?', true, 'es')).toMatchObject({ kind: 'answer', example: true });
   });
 });
 
@@ -242,6 +268,7 @@ it('summarizes changes against the active program', () => {
   const lines = changeSummary(readyDraft.draft!, { id: 'p', name: 'Old', active: true, origin: 'manual', coachDraftId: null,
     days: [{ weekday: 1, routineId: 'r' }, { weekday: 4, routineId: 'r' }], serverRevision: 1, pendingOps: 0, conflict: false },
   () => ({ id: 'r', name: 'R', notes: '', archived: false, origin: 'manual',
-    exercises: [{ id: 'e', position: 0, exerciseKey: 'catalog:0001', exerciseName: 'Push-up', notes: '', restSeconds: null, sets: [] }] }));
+    exercises: [{ id: 'e', position: 0, exerciseKey: 'catalog:0001', exerciseName: 'Push-up', notes: '', restSeconds: null, sets: [] }] }),
+  createTranslator('en'), 'en');
   expect(lines).toEqual(['Replaces "Old".', 'Mon: adds Inverted Row.', 'Thu: becomes a rest day.']);
 });
