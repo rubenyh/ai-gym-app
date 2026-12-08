@@ -245,6 +245,16 @@ describe('history feed', () => {
     expect(postDay('2026-12-07', '2026-12-07', 'es')).toBe('Hoy');
     expect(postDay('2026-12-06', '2026-12-07', 'es')).toBe('Ayer');
     expect(postDay('2026-12-04', '2026-12-07', 'es')).toBe('Viernes 4 dic');
+    // Hermes on Android has no Intl.RelativeTimeFormat (the release APK crashed here).
+    const rtf = Intl.RelativeTimeFormat;
+    // @ts-expect-error simulate Hermes
+    delete Intl.RelativeTimeFormat;
+    try {
+      expect(postDay('2026-12-07', '2026-12-07', 'es')).toBe('Hoy');
+      expect(postDay('2026-12-06', '2026-12-07', 'en')).toBe('Yesterday');
+    } finally {
+      Object.defineProperty(Intl, 'RelativeTimeFormat', { value: rtf, configurable: true, writable: true });
+    }
     expect(exerciseLine({ exerciseKey: null, exerciseName: 'Squat', loadMode: 'external', sets: [{ reps: 5, loadGrams: 80000 }, { reps: 5, loadGrams: 82500 }] }, 'kg')).toBe('2 × 82.5 kg');
     expect(exerciseLine({ exerciseKey: null, exerciseName: 'Plank', loadMode: 'bodyweight', sets: [{ reps: 12, loadGrams: null }] }, 'kg')).toBe('1 × 12');
     expect(initialsOf('Ana Ruiz')).toBe('AR');

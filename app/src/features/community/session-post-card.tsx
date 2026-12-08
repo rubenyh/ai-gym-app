@@ -8,6 +8,7 @@ import type { PostSnapshot } from '@/domain/contracts';
 import { formatVolumeValue, formatWeight, volumeUnit, type WeightUnit } from '@/domain/units';
 import { useTheme } from '@/hooks/use-theme';
 import { useT, type Locale } from '@/i18n';
+import { formatPast } from '@/i18n/relative-time';
 
 export type PostCardModel = {
   initials: string;
@@ -52,7 +53,7 @@ export function postDay(date: string, today: string, locale: Locale): string {
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
   const text =
     days >= 0 && days <= 1
-      ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day')
+      ? formatPast(days, 'day', locale)
       : new Intl.DateTimeFormat(locale, {
           weekday: 'long',
           day: 'numeric',

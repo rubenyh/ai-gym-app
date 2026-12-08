@@ -638,6 +638,16 @@ describe('WorkoutsHome routines', () => {
     expect(lastDone('2026-12-04', '2026-12-07', 'es')).toBe('hace 3 días');
     expect(lastDone('2026-12-07', '2026-12-07', 'en')).toBe('today');
     expect(lastDone('2026-11-16', '2026-12-07', 'en')).toBe('3 weeks ago');
+    // Hermes on Android has no Intl.RelativeTimeFormat (the release APK crashed on this tab).
+    const rtf = Intl.RelativeTimeFormat;
+    // @ts-expect-error simulate Hermes
+    delete Intl.RelativeTimeFormat;
+    try {
+      expect(lastDone('2026-12-04', '2026-12-07', 'es')).toBe('hace 3 días');
+      expect(lastDone('2026-11-16', '2026-12-07', 'en')).toBe('3 weeks ago');
+    } finally {
+      Object.defineProperty(Intl, 'RelativeTimeFormat', { value: rtf, configurable: true, writable: true });
+    }
   });
 });
 

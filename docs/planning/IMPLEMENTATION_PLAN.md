@@ -676,6 +676,43 @@ Pending:
 
 Not run or not verifiable: native Android/iOS builds (O-13, O-06), devices, VoiceOver/TalkBack, 200 % text on screens other than Home, logger, summary and celebration, the real coach service and Gemini.
 
+## Delivery 2026-12-08
+
+Course delivery (D-38, runbook [RELEASE.md](../guides/RELEASE.md)), branch `release/v1.0.0`. Feature freeze: only
+changes needed to publish. The redesign, the Netlify/Electron build files and the delivery README reached `main`
+through PRs #1–#4.
+
+| Commit | Subject |
+| --- | --- |
+| `d034c77` | build(android): link the EAS project and drop the empty coach URL from the APK profile |
+| `a0f44b1` | fix(i18n): format past days without Intl.RelativeTimeFormat on Hermes |
+
+Results (all against the hosted Supabase project `tueznndzxhloxncwnclz`, O-14 closed):
+
+| Build | Where | Result |
+| --- | --- | --- |
+| Web | https://ai-gym-app-curso.pages.dev (Cloudflare Pages) | COOP/COEP on `/` and deep routes, `crossOriginIsolated`, sign-in, free workout finished at 390 px, no third-party scripts, no console errors |
+| Web (first host, not delivered) | https://ai-gym-app-curso.netlify.app | worked at 1280 px, but the free-plan badge covers "Terminar entrenamiento" at 390 px; switched to Pages by user decision (D-38 update) |
+| Android APK | EAS build `a10e249e`, Galaxy A25 | sign-up, onboarding, workout from a routine with rest timer, celebrations, summary with +100 XP confirmed; no `adb reverse` |
+| Windows installer | `AI-Gym-App-Setup-1.0.0-x64.exe` | installed per user, cross-origin isolated, sign-in, routine created |
+
+Cross-platform check with one account: the routine created in the Windows app appeared on the phone; the workout
+finished on the phone from that routine appeared with its XP (level 2, 100 / 250 XP) on the web and in the Windows
+app, which also showed the level-up celebration once. Screenshots: `docs/images/android-resumen.png`,
+`docs/images/web-inicio.png`, `docs/images/windows-inicio.png`.
+
+Production fix: the first APK (build `db1a0af9`) crashed after sign-in as soon as the account had a workout from
+today or yesterday (`Intl.RelativeTimeFormat` does not exist on Hermes for Android; History feed and Train tab).
+`a0f44b1` adds a fallback with tests that fail without it. The web and Windows builds were exported from `d034c77`,
+before that fix; browsers have `Intl.RelativeTimeFormat`, so their behavior is the same.
+
+Checks run in `app/` at `a0f44b1`: `npm run typecheck` exit 0; `npm run lint` exit 0; `npm test -- --forceExit`
+41 suites passed, 1 skipped; 379 tests passed, 11 skipped. Backend suites were not re-run (no backend change).
+
+Not run or not verified: iOS (O-06); a downloaded copy of the installer through SmartScreen (the local file was
+installed with `/S`); `structuredClone` on Hermes (session edit, `history-screen.tsx`); the coach service and
+Gemini (not deployed; the Coach tab says so); Google sign-in (not configured).
+
 ---
 
 ## First concrete step
