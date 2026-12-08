@@ -1,0 +1,57 @@
+{
+  "name": "ai-gym-app-desktop",
+  "productName": "AI Gym App",
+  "version": "1.0.0",
+  "description": "AI Gym App for Windows: Electron shell around the Expo web export.",
+  "main": "main.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "AI Gym App team",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.mjs",
+    "start": "npm run copy-web && electron .",
+    "dist:win": "npm run copy-web && electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "com.rubenyh.aigym",
+    "productName": "AI Gym App",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "web",
+        "to": "web"
+      }
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "AI-Gym-App-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Gym App"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  }
+}
