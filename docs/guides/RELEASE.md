@@ -193,32 +193,34 @@ The README screenshots `docs/images/web-inicio.png` and `docs/images/windows-ini
 showed the Coach tab); `android-resumen.png` shows no tabs and stays.
 
 
-## 9. Coach service on Cloudflare Containers (O-09) — prepared 2026-12-08, not deployed
+## 9. Coach service on Vercel (O-09) — prepared 2026-12-08, not deployed
 
-Config: [services/coach-api/cloudflare/](../../services/coach-api/cloudflare/) (`wrangler.jsonc`, Worker in
-`src/index.ts`). A Worker forwards every request to one container (Durable Object `CoachContainer`, `basic` instance,
-internet on, stops after 15 idle minutes) built from `services/coach-api/Dockerfile`. Public values (`SUPABASE_URL`,
-anon key, `OPENAI_MODEL=gpt-6-luna`, `COACH_CORS_ORIGINS` = Pages site + Electron `aigym://app`) are `vars`; the
-OpenAI key is a Worker secret only. **Verified:** `wrangler deploy --dry-run` (wrangler 4.167.0) builds the image and
-lists the bindings; the image answers `/health` with `providerConfigured: true` and the catalog loaded, and CORS
-allows only the two origins. `wrangler dev` cannot run containers on Windows (use WSL), so the Worker-to-container
-path is first exercised after deploy.
-
-Requirements (user, once): Workers Paid plan (Containers have no free tier), Docker running, and a workers.dev
-subdomain (open Workers & Pages in the dashboard once, or accept the prompt on the first deploy).
+Free hosting: Vercel Hobby (Python functions, up to 300 s per request; the coach budget is 90 s, `vercel.json` sets
+`maxDuration` 120). Cloudflare Containers was dropped because it needs the paid Workers plan. The Vercel project root
+is `services/coach-api`: `index.py` exposes `app`, dependencies come from `pyproject.toml`, the exercise catalog ships
+inside the package (`coach_api/assets/`, kept identical to the app's copy by `tests/test_catalog_copy.py`), and
+`.vercelignore` keeps `.env`, `.venv` and tests out of the upload. **Verified locally:** `uvicorn index:app` answers
+`/health` with `providerConfigured: true` and 1324 exercises. Hobby is for non-commercial use, which fits the course.
 
 ```bash
-cd services/coach-api/cloudflare
-npm ci
-npx wrangler login
-npx wrangler secret put OPENAI_API_KEY      # paste the key at the prompt; never in a file, flag or chat
-npx wrangler deploy                         # prints https://ai-gym-coach-api.<subdomain>.workers.dev
-curl https://ai-gym-coach-api.<subdomain>.workers.dev/health   # providerConfigured: true (first call cold-starts)
+cd services/coach-api
+npx vercel@66.6.0 login
+npx vercel@66.6.0 link --yes --project ai-gym-coach-api
+# Public values (Config):
+npx vercel@66.6.0 env add SUPABASE_URL --environment production --value https://tueznndzxhloxncwnclz.supabase.co --no-sensitive --yes
+npx vercel@66.6.0 env add SUPABASE_ANON_KEY --environment production --value <anon key from app/eas.json> --no-sensitive --yes
+npx vercel@66.6.0 env add COACH_PROVIDER --environment production --value openai --no-sensitive --yes
+npx vercel@66.6.0 env add OPENAI_MODEL --environment production --value gpt-6-luna --no-sensitive --yes
+npx vercel@66.6.0 env add COACH_CORS_ORIGINS --environment production --value "https://ai-gym-app-curso.pages.dev,aigym://app" --no-sensitive --yes
+# Secret: no --value, so the key is typed at the prompt and never lands in shell history.
+npx vercel@66.6.0 env add OPENAI_API_KEY --environment production --sensitive
+npx vercel@66.6.0 deploy --prod      # prints https://ai-gym-coach-api.vercel.app (or similar)
+curl https://<deployment-host>/health    # providerConfigured: true, catalogSize: 1324
 ```
 
-A changed secret reaches the container on its next start (after idle stop or the next deploy). Set a monthly spend
-limit in the OpenAI dashboard (O-08); the database caps stay (10 requests/hour per user, 200/day).
+Set a monthly spend limit in the OpenAI dashboard (O-08); the database caps stay (10 requests/hour per user,
+200/day). A changed env var applies to the next deployment.
 
-Then turn the coach on in the clients (D-39): set `EXPO_PUBLIC_COACH_API_URL=https://ai-gym-coach-api.<subdomain>.workers.dev`
-in the web export (section 2) and redeploy Pages, add it to `build.preview.env` in `app/eas.json` and rebuild the
-APK, and rebuild the Windows installer from the new export. Check with `app/maestro/04-coach-approval.yaml`.
+Then turn the coach on in the clients (D-39): set `EXPO_PUBLIC_COACH_API_URL=https://<deployment-host>` in the web
+export (section 2) and redeploy Pages, add it to `build.preview.env` in `app/eas.json` and rebuild the APK, and rebuild
+the Windows installer from the new export. Check with `app/maestro/04-coach-approval.yaml`.

@@ -131,5 +131,5 @@ features do not depend on it. Details: [services/coach-api/README.md](../../serv
 
 ## Hosted configuration: not done
 
-No hosted Supabase project exists (O-14) and the coach service has no hosting (O-09; Cloudflare Containers config ready, [RELEASE.md §9](RELEASE.md)). Nothing in this repo has been
+No hosted Supabase project exists (O-14) and the coach service has no hosting (O-09; Vercel config ready, [RELEASE.md §9](RELEASE.md)). Nothing in this repo has been
 applied remotely; `supabase link` / `supabase db push` and deployments need explicit user approval.
