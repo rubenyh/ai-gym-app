@@ -3,7 +3,7 @@
 Prepared: 2026-11-25, reorganized 2026-11-26. Working name: AI Gym App; final branding is undecided.
 Status: M0–M7 implemented as a local prototype (Expo app in `app/`, Supabase in `supabase/`, coach service in
 `services/coach-api/`); see [planning/IMPLEMENTATION_PLAN.md](planning/IMPLEMENTATION_PLAN.md). Engineering
-instructions: [`AGENTS.md`](../AGENTS.md).
+instructions: [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ## Layout
 
@@ -13,7 +13,8 @@ instructions: [`AGENTS.md`](../AGENTS.md).
 | [`architecture/`](architecture/) | How the system is built: stack, boundaries, protocols, contracts | [Architecture](architecture/ARCHITECTURE.md), [Data and sync](architecture/DATA_AND_SYNC.md), [Contracts](architecture/CONTRACTS.md), [AI coach](architecture/AI_COACH.md), [Coach graph diagram](architecture/COACH_GRAPH.md), [Characters (Rive contract)](architecture/CHARACTERS.md) |
 | [`database/`](database/) | Implemented schema reference | [Data dictionary](database/DATA-DICTIONARY.md), [DB diagram](database/DB-DIAGRAM.md) |
 | [`planning/`](planning/) | Sequence, status, evidence, decisions | [Delivery plan](planning/DELIVERY_PLAN.md), [Implementation plan and status](planning/IMPLEMENTATION_PLAN.md), [Decisions](planning/DECISIONS.md), [Traceability](planning/TRACEABILITY.md) |
-| [`guides/`](guides/) | How to run and work on it | [Local setup (native + web)](guides/SETUP.md), [Release runbook](guides/RELEASE.md), [Claude setup prompt](guides/CLAUDE_SETUP_PROMPT.md) |
+| [`design/`](design/) | Approved design specs | [UI identity design](design/2026-11-29-ui-identity-design.md) |
+| [`guides/`](guides/) | How to run and work on it | [Local setup (native + web)](guides/SETUP.md), [Release runbook](guides/RELEASE.md) |
 
 Reading order for a new contributor: Product → Requirements → Architecture → Data and sync → Implementation
 plan → Setup.

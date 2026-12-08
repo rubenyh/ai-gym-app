@@ -1,8 +1,8 @@
-# AGENTS.md — AI Gym App engineering instructions
+# Contributing to AI Gym App
 
-Tool-neutral instructions for any coding agent or human contributor. Product and technical
-requirements live only in [`docs/`](docs/README.md); this file does not restate them. When this file and
-`docs/` disagree, `docs/` wins — fix this file.
+Engineering guide for contributors. Product and technical requirements live only in
+[`docs/`](docs/README.md); this file does not restate them. When this file and `docs/` disagree, `docs/` wins —
+fix this file.
 
 ## Authoritative documents
 
@@ -18,7 +18,7 @@ requirements live only in [`docs/`](docs/README.md); this file does not restate 
 | XP, levels, PRs, weekly consistency | [docs/product/PROGRESS_AND_GAMIFICATION.md](docs/product/PROGRESS_AND_GAMIFICATION.md) |
 | Ordered milestones and current blockers | [docs/planning/IMPLEMENTATION_PLAN.md](docs/planning/IMPLEMENTATION_PLAN.md) |
 | Confirmed vs. default vs. open decisions | [docs/planning/DECISIONS.md](docs/planning/DECISIONS.md) |
-| Expo SDK-specific rules (versioned docs, CNG, `expo install`) | [app/AGENTS.md](app/AGENTS.md) |
+| Expo SDK-specific rules (versioned docs, CNG, `expo install`) | [Expo SDK rules](#expo-sdk-rules) below |
 
 Do not re-run product discovery or swap selected technologies without a concrete compatibility
 reason recorded in `docs/planning/DECISIONS.md`. Never present an open dependency as resolved.
@@ -146,8 +146,27 @@ duplicate coach approval, and invalid model output. Coverage percentages are not
 5. Docs updated when behavior, commands, or decisions change (`docs/planning/DECISIONS.md` for decisions).
 6. Report states exactly what was run and what was not. Never claim untested behavior works.
 
-## Out of bounds without explicit user approval
+## Needs explicit approval from the project owners
 
 Applying migrations to a remote Supabase project (`supabase db push`, `supabase link`), purchasing services, deploying, `eas submit`/`eas update`, publishing, deleting user data or source
-directories, installing third-party plugins/MCP servers, or destructive database resets of non-local
+directories, installing third-party plugins, or destructive database resets of non-local
 environments.
+
+## Expo SDK rules
+
+`app/` is an Expo / React Native app: prefer mobile-first patterns, performance and cross-platform behavior.
+
+- Expo ships breaking changes every SDK release. Before touching an Expo, EAS or React Native API, check the
+  `expo` major version in `app/package.json` and read the matching versioned docs
+  (`https://docs.expo.dev/versions/v<major>.0.0/`).
+- Add dependencies with `npx expo install <package>` (never `npm install <pkg>`), so versions match the SDK;
+  `npx expo install --fix` repairs mismatches and `npx expo-doctor` diagnoses config issues.
+- Navigation uses Expo Router. Every file in `src/app/` is a route and `_layout.tsx` files define navigators;
+  keep components, hooks and utilities outside `src/app/`. Import `Link`, `router` and `useLocalSearchParams`
+  from `expo-router`.
+- `ios/` and `android/` are generated (Continuous Native Generation). Never edit them by hand; configure native
+  behavior in `app.json` and config plugins.
+- Expo Go only includes its bundled native modules; after adding a library with native code, use a development
+  build (`npx expo run:android|ios` or `eas build --profile development`).
+- Run EAS as `npx eas-cli@latest <command>`. Cloud builds, `eas submit` and `eas update` need approval (see above).
+- Run lint and typecheck before considering a change done.
