@@ -192,3 +192,33 @@ Results (rebuilt from `ca10b98`, the merge of PR #6):
 The README screenshots `docs/images/web-inicio.png` and `docs/images/windows-inicio.png` were replaced (the old ones
 showed the Coach tab); `android-resumen.png` shows no tabs and stays.
 
+
+## 9. Coach service on Cloudflare Containers (O-09) — prepared 2026-12-08, not deployed
+
+Config: [services/coach-api/cloudflare/](../../services/coach-api/cloudflare/) (`wrangler.jsonc`, Worker in
+`src/index.ts`). A Worker forwards every request to one container (Durable Object `CoachContainer`, `basic` instance,
+internet on, stops after 15 idle minutes) built from `services/coach-api/Dockerfile`. Public values (`SUPABASE_URL`,
+anon key, `OPENAI_MODEL=gpt-6-luna`, `COACH_CORS_ORIGINS` = Pages site + Electron `aigym://app`) are `vars`; the
+OpenAI key is a Worker secret only. **Verified:** `wrangler deploy --dry-run` (wrangler 4.167.0) builds the image and
+lists the bindings; the image answers `/health` with `providerConfigured: true` and the catalog loaded, and CORS
+allows only the two origins. `wrangler dev` cannot run containers on Windows (use WSL), so the Worker-to-container
+path is first exercised after deploy.
+
+Requirements (user, once): Workers Paid plan (Containers have no free tier), Docker running, and a workers.dev
+subdomain (open Workers & Pages in the dashboard once, or accept the prompt on the first deploy).
+
+```bash
+cd services/coach-api/cloudflare
+npm ci
+npx wrangler login
+npx wrangler secret put OPENAI_API_KEY      # paste the key at the prompt; never in a file, flag or chat
+npx wrangler deploy                         # prints https://ai-gym-coach-api.<subdomain>.workers.dev
+curl https://ai-gym-coach-api.<subdomain>.workers.dev/health   # providerConfigured: true (first call cold-starts)
+```
+
+A changed secret reaches the container on its next start (after idle stop or the next deploy). Set a monthly spend
+limit in the OpenAI dashboard (O-08); the database caps stay (10 requests/hour per user, 200/day).
+
+Then turn the coach on in the clients (D-39): set `EXPO_PUBLIC_COACH_API_URL=https://ai-gym-coach-api.<subdomain>.workers.dev`
+in the web export (section 2) and redeploy Pages, add it to `build.preview.env` in `app/eas.json` and rebuild the
+APK, and rebuild the Windows installer from the new export. Check with `app/maestro/04-coach-approval.yaml`.
