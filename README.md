@@ -46,7 +46,7 @@ convenciones:
   - XP, niveles e insignias, que decide el servidor;
   - racha por semanas cumplidas (perder días no castiga);
   - 3 mascotas que crecen en los niveles 1, 5, 10 y 20, y 3 coaches a elegir en "Tu equipo".
-- **Coach:** chat (en esta entrega responde con ejemplos) y borradores de programa que solo se activan con "Aprobar y activar".
+- **Coach:** chat y borradores de programa que solo se activan con "Aprobar y activar". Necesita el servicio del coach, así que no aparece en esta entrega (ver Restricciones).
 - **Comunidad:** las sesiones son privadas hasta que tocas "Publicar". Puedes seguir a otras personas, dar me gusta, comentar, bloquear y agregar fotos.
 - **Experiencia:** modo claro y oscuro, español e inglés según el dispositivo, movimiento reducido y contraste AA.
 
@@ -75,7 +75,7 @@ Abre https://ai-gym-app-curso.pages.dev en Chrome, Edge o Firefox de escritorio 
 | Web | Navegador con OPFS y aislamiento entre orígenes (COEP `credentialless`): Chrome o Edge recientes y Firefox reciente. **Safari y los navegadores de iOS no están soportados.** La web permite una pestaña activa por cuenta. |
 | iOS y macOS | No incluidos: compilar para Apple requiere macOS o una cuenta de desarrollador de Apple. |
 | Cuentas | Solo correo y contraseña. "Continuar con Google" no está configurado en el servidor de esta entrega. La confirmación por correo está desactivada porque el correo gratuito de Supabase limita los envíos por hora. |
-| Coach | El servicio del coach (Gemini) no está desplegado. En estos builds la pestaña Coach avisa que el coach no está disponible; las rutinas y los entrenamientos funcionan sin él. |
+| Coach | No aparece en esta entrega porque su servicio (Gemini) no está desplegado: la app oculta la pestaña Coach y sus accesos cuando el build no tiene configurado el servicio. Las rutinas y los entrenamientos funcionan sin él, y el personaje del coach sigue en Inicio, Resumen y "Tu equipo". |
 | Idioma | La app usa el idioma del dispositivo o del navegador (español o inglés). Algunas pantallas secundarias (acceso, catálogo, logros, peso corporal, detalles) siguen en inglés. Los nombres de los ejercicios del catálogo están en inglés. |
 | Personajes | Arte estático provisional (SVG). Las animaciones finales en Rive no existen todavía. |
 | Sincronización en segundo plano | Es oportunista: ocurre al abrir la app o al recuperar conexión, no mientras el sistema la suspende. |
