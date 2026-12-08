@@ -8,7 +8,14 @@ Account steps (Supabase, Expo, Netlify sign-ups and logins, the database passwor
 terminal or the dashboard. Never paste a password or a secret key into a chat, a file or the repo. The project URL
 and the anon/publishable key are public by design and are the only values the builds need.
 
-## 1. Hosted Supabase (closes O-14) — not run
+## 1. Hosted Supabase (closes O-14) — done 2026-12-08
+
+Project `ai-gym-app`, ref `tueznndzxhloxncwnclz`, region `us-west-1`. API URL `https://tueznndzxhloxncwnclz.supabase.co`;
+the public anon key is in `app/eas.json`. The 11 migrations were applied with `npx supabase@2.75.0 db push`, and
+`migration list` shows local and remote equal. With the anon key, `profiles` is denied, as expected, and the Auth
+settings answer. **Use CLI 2.75.0 for remote commands:** CLI 3.x rejects `supabase/config.toml` ("inbucket ... is no
+longer supported"). Pending in the dashboard: the Auth settings in step 3 below.
+
 
 1. Create a free project at supabase.com and note the project ref.
 2. From the repo root:

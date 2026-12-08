@@ -10,8 +10,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://REPLACE-WITH-PROJECT-REF.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "REPLACE-WITH-ANON-OR-PUBLISHABLE-KEY",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://tueznndzxhloxncwnclz.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1ZXpubmR6eGhsb3huY3duY2x6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2OTc1NjUsImV4cCI6MjExMjI3MzU2NX0.bBTcvAUokupKjPvwMak6xiJX4YpDPKqlKv0N7526KiA",
         "EXPO_PUBLIC_COACH_API_URL": ""
       }
     }
