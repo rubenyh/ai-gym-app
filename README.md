@@ -1,13 +1,10 @@
 # AI Gym App
 
-> **Pendiente antes de entregar:** reemplazar `PENDIENTE_URL_WEB` y `PENDIENTE_URL_RELEASE` en este archivo
-> por los enlaces reales (ver [docs/guides/RELEASE.md](docs/guides/RELEASE.md)) y borrar este aviso.
-
 | Plataforma | Cómo obtenerla |
 | --- | --- |
-| Web | PENDIENTE_URL_WEB |
-| Android (.apk) | PENDIENTE_URL_RELEASE (archivo `AI-Gym-App-1.0.0.apk`) |
-| Windows (.exe) | PENDIENTE_URL_RELEASE (archivo `AI-Gym-App-Setup-1.0.0-x64.exe`) |
+| Web | https://ai-gym-app-curso.pages.dev |
+| Android (.apk) | https://github.com/rubenyh/ai-gym-app/releases/tag/v1.0.0 (archivo `AI-Gym-App-1.0.0.apk`) |
+| Windows (.exe) | https://github.com/rubenyh/ai-gym-app/releases/tag/v1.0.0 (archivo `AI-Gym-App-Setup-1.0.0-x64.exe`) |
 
 ## Objetivo
 
@@ -21,7 +18,7 @@ la misma cuenta entre teléfono, web y escritorio.
 | Plataforma | Stack | Por qué |
 | --- | --- | --- |
 | Android | Expo SDK 58 + React Native 0.88 (TypeScript), APK compilado con EAS Build | Un solo código para móvil y web, con componentes nativos (pestañas nativas, vibración, botón atrás). EAS compila en la nube y evita el límite de rutas largas de Windows que rompe el build local (O-13). |
-| Web | La misma app de Expo exportada como sitio estático (`npx expo export -p web`), publicada en Netlify | Mismo código que Android. Netlify permite los encabezados COOP/COEP que necesita SQLite en el navegador (wa-sqlite + OPFS). GitHub Pages no permite esos encabezados. |
+| Web | La misma app de Expo exportada como sitio estático (`npx expo export -p web`), publicada en Cloudflare Pages | Mismo código que Android. Cloudflare Pages permite los encabezados COOP/COEP que necesita SQLite en el navegador (wa-sqlite + OPFS); GitHub Pages no los permite. Se probó primero Netlify, pero en su plan gratis agrega un botón "Powered by Netlify" que en el teléfono tapa "Terminar entrenamiento". |
 | Windows | Electron 45 que empaqueta el mismo export web, con instalador NSIS (electron-builder) | Reutiliza la app web completa sin compilar código nativo de Windows. Sirve los archivos desde un esquema propio y seguro (`aigym://`) con los encabezados COOP/COEP, así que funciona sin conexión igual que la web. |
 | Backend | Supabase (Postgres con RLS, RPCs, Auth y Storage) | Servicio externo gestionado: cuentas, sincronización y privacidad aplicada en la base de datos, no en la interfaz. |
 | Coach (opcional) | FastAPI + LangGraph + Gemini (`services/coach-api`) | Genera borradores de programa que el usuario aprueba. **No está desplegado en esta entrega** (ver Restricciones). |
@@ -56,15 +53,15 @@ convenciones:
 ## Cómo instalar o abrir cada build
 
 ### Web
-Abre PENDIENTE_URL_WEB en Chrome, Edge o Firefox de escritorio o Android. Crea una cuenta con correo y contraseña.
+Abre https://ai-gym-app-curso.pages.dev en Chrome, Edge o Firefox de escritorio o Android. Crea una cuenta con correo y contraseña.
 
 ### Android
-1. En el teléfono, descarga `AI-Gym-App-1.0.0.apk` desde PENDIENTE_URL_RELEASE.
+1. En el teléfono, descarga `AI-Gym-App-1.0.0.apk` desde https://github.com/rubenyh/ai-gym-app/releases/tag/v1.0.0.
 2. Ábrelo y, si Android lo pide, permite "Instalar apps de fuentes desconocidas" para el navegador o el gestor de archivos.
 3. Abre **AI Gym App** e inicia sesión con la misma cuenta que en la web.
 
 ### Windows
-1. Descarga `AI-Gym-App-Setup-1.0.0-x64.exe` desde PENDIENTE_URL_RELEASE y ejecútalo.
+1. Descarga `AI-Gym-App-Setup-1.0.0-x64.exe` desde https://github.com/rubenyh/ai-gym-app/releases/tag/v1.0.0 y ejecútalo.
 2. El instalador no está firmado: si aparece SmartScreen, elige **Más información → Ejecutar de todas formas**.
 3. Elige la carpeta de instalación. Se crean accesos en el escritorio y en el menú Inicio.
 4. Abre **AI Gym App** e inicia sesión con la misma cuenta.
@@ -78,8 +75,8 @@ Abre PENDIENTE_URL_WEB en Chrome, Edge o Firefox de escritorio o Android. Crea u
 | Web | Navegador con OPFS y aislamiento entre orígenes (COEP `credentialless`): Chrome o Edge recientes y Firefox reciente. **Safari y los navegadores de iOS no están soportados.** La web permite una pestaña activa por cuenta. |
 | iOS y macOS | No incluidos: compilar para Apple requiere macOS o una cuenta de desarrollador de Apple. |
 | Cuentas | Solo correo y contraseña. "Continuar con Google" no está configurado en el servidor de esta entrega. La confirmación por correo está desactivada porque el correo gratuito de Supabase limita los envíos por hora. |
-| Coach | El servicio del coach (Gemini) no está desplegado: el chat responde con ejemplos marcados como tales, y pedir un borrador de programa muestra que el servicio no está disponible. |
-| Idioma | Algunas pantallas secundarias (acceso, catálogo, logros, peso corporal, detalles) siguen en inglés. Los nombres de los ejercicios del catálogo están en inglés. |
+| Coach | El servicio del coach (Gemini) no está desplegado. En estos builds la pestaña Coach avisa que el coach no está disponible; las rutinas y los entrenamientos funcionan sin él. |
+| Idioma | La app usa el idioma del dispositivo o del navegador (español o inglés). Algunas pantallas secundarias (acceso, catálogo, logros, peso corporal, detalles) siguen en inglés. Los nombres de los ejercicios del catálogo están en inglés. |
 | Personajes | Arte estático provisional (SVG). Las animaciones finales en Rive no existen todavía. |
 | Sincronización en segundo plano | Es oportunista: ocurre al abrir la app o al recuperar conexión, no mientras el sistema la suspende. |
 
@@ -89,9 +86,18 @@ Abre PENDIENTE_URL_WEB en Chrome, Edge o Firefox de escritorio o Android. Crea u
   - Auth: cuentas y sesiones;
   - Postgres: datos, RPCs de sincronización y recompensas, y políticas RLS de privacidad;
   - Storage: avatares y fotos de publicaciones, en buckets privados.
-- **Netlify:** hosting HTTPS de la versión web.
+- **Cloudflare Pages:** hosting HTTPS de la versión web.
 - **Expo Application Services (EAS Build):** compilación del APK en la nube.
 - **Google Gemini:** solo a través de `services/coach-api`. No se usa en esta entrega porque ese servicio no está desplegado.
+
+## Capturas
+
+Prueba cruzada del 8 de diciembre de 2026 con una sola cuenta: la rutina se creó en Windows, el entrenamiento se
+hizo con esa rutina en el teléfono, y la web y Windows muestran el mismo historial y el mismo XP.
+
+| Android (APK) | Web | Windows (.exe) |
+| --- | --- | --- |
+| ![Resumen del entrenamiento en Android](docs/images/android-resumen.png) | ![Inicio en la web](docs/images/web-inicio.png) | ![Inicio en Windows](docs/images/windows-inicio.png) |
 
 ## Arquitectura
 
@@ -99,7 +105,7 @@ Abre PENDIENTE_URL_WEB en Chrome, Edge o Firefox de escritorio o Android. Crea u
 flowchart LR
   subgraph Clientes["Mismo código: app/ (Expo + React Native)"]
     A["Android (.apk)"]
-    W["Web (Netlify)"]
+    W["Web (Cloudflare Pages)"]
     D["Windows (.exe, Electron)"]
   end
   subgraph Local["En cada dispositivo"]

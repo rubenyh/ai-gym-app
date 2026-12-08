@@ -1,10 +1,10 @@
 # Release runbook: hosted backend, web, Android APK, Windows installer
 
-Course delivery (due 2026-12-08). Steps in order. **Verified** marks commands run on this repo on 2026-12-07;
-everything else is the planned command and has not been run yet. Work in `C:\dev\gym` (outside OneDrive, see
+Course delivery (due 2026-12-08). Steps in order. **Verified** marks commands run on this repo (2026-12-07 with placeholder values, 2026-12-08 with the
+hosted values for the delivery). Work in `C:\dev\gym` (outside OneDrive, see
 [SETUP.md](SETUP.md)) on an up-to-date `main`.
 
-Account steps (Supabase, Expo, Netlify sign-ups and logins, the database password) are done by the user in the
+Account steps (Supabase, Expo, Cloudflare sign-ups and logins, the database password) are done by the user in the
 terminal or the dashboard. Never paste a password or a secret key into a chat, a file or the repo. The project URL
 and the anon/publishable key are public by design and are the only values the builds need.
 
@@ -14,7 +14,9 @@ Project `ai-gym-app`, ref `tueznndzxhloxncwnclz`, region `us-west-1`. API URL `h
 the public anon key is in `app/eas.json`. The 11 migrations were applied with `npx supabase@2.75.0 db push`, and
 `migration list` shows local and remote equal. With the anon key, `profiles` is denied, as expected, and the Auth
 settings answer. **Use CLI 2.75.0 for remote commands:** CLI 3.x rejects `supabase/config.toml` ("inbucket ... is no
-longer supported"). Pending in the dashboard: the Auth settings in step 3 below.
+longer supported"). Dashboard Auth settings done by the user on 2026-12-08: Confirm email off (`/auth/v1/settings` answers
+`mailer_autoconfirm: true`), Site URL `https://ai-gym-app-curso.pages.dev`, redirect URLs `aigym://**` and
+`https://ai-gym-app-curso.pages.dev/**`.
 
 
 1. Create a free project at supabase.com and note the project ref.
@@ -27,45 +29,75 @@ longer supported"). Pending in the dashboard: the Auth settings in step 3 below.
    ```
 3. In the dashboard:
    - **Authentication → Sign In / Providers → Email:** turn **Confirm email** off. The built-in mail service allows only a few emails per hour; this is recorded as a restriction in the README.
-   - **Authentication → URL Configuration:** Site URL = the Netlify URL from step 3. Additional redirect URLs: `aigym://**` and `<netlify-url>/**`.
+   - **Authentication → URL Configuration:** Site URL = the web URL from step 3. Additional redirect URLs: `aigym://**` and `<web-url>/**`.
    - Google sign-in stays unconfigured; the README says so.
 4. **Settings → API:** copy the Project URL and the anon (or publishable) key.
 
-## 2. Web export — verified (with placeholder values)
+## 2. Web export — verified 2026-12-08 with the hosted values
 
 From `app/`, pass the hosted values explicitly. Explicit variables override a local `app/.env`, so a local URL can
 never end up in the build:
 
 ```bash
 rm -rf dist
-EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co \
-EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-or-publishable-key> \
+EXPO_PUBLIC_SUPABASE_URL=https://tueznndzxhloxncwnclz.supabase.co \
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from app/eas.json> \
 EXPO_PUBLIC_COACH_API_URL= \
 npx expo export -p web
 ```
 
-Output: `app/dist` (about 15 MB). It includes `_headers` (COOP `same-origin`, COEP `credentialless`) and `_redirects`
-(SPA fallback) from `app/public/`.
+Output: `app/dist` (about 15 MB, 141 files). It includes `_headers` (COOP `same-origin`, COEP `credentialless`) and
+`_redirects` (SPA fallback) from `app/public/`. Check before deploying: the bundle contains
+`tueznndzxhloxncwnclz.supabase.co` and no `127.0.0.1:54321` (supabase-js keeps a plain `127.0.0.1` in an internal
+host list; that one is expected).
 
-## 3. Netlify deploy — not run
+## 3. Web hosting: Cloudflare Pages — verified 2026-12-08
+
+Official URL: **https://ai-gym-app-curso.pages.dev** (project `ai-gym-app-curso`, production branch `main`).
+
+**Why not Netlify:** the site was first deployed to Netlify (`https://ai-gym-app-curso.netlify.app`, left in place,
+not the official URL). Netlify's free plan injects a "Powered by Netlify" badge (a fixed iframe plus a
+`/.netlify/scripts/hud` script) that covers "Terminar entrenamiento" on a 390 px phone screen; the API refuses to
+turn it off (`built_with_badge_enabled`, HTTP 422), and new sites also start behind Netlify login protection
+(`sso_login`), which had to be switched off. Cloudflare Pages adds neither.
+
+`wrangler pages deploy` **skips every file inside a folder named `node_modules`**, and Expo puts the wasm files
+(wa-sqlite, Rive, Lottie), fonts and some images under `dist/assets/node_modules/` (38 of 141 files). Without them the
+app cannot open its database (`expected magic word 00 61 73 6d`, the wasm URL answers with `index.html`). So deploy a
+copy of `dist` with that folder renamed, outside the repo. The app code is unchanged:
 
 ```bash
-npm install -g netlify-cli
-netlify login
-netlify deploy --prod --dir dist          # from app/; create a new site when asked
+rm -rf ../../pages-dist && cp -r dist ../../pages-dist      # from app/; any folder outside the repo
+cd ../../pages-dist
+mv assets/node_modules assets/vendor
+grep -rl "/assets/node_modules/" _expo index.html | xargs sed -i 's#/assets/node_modules/#/assets/vendor/#g'
+find . -path "*node_modules*" | wc -l                        # must print 0
+cd - && npx wrangler pages project create ai-gym-app-curso --production-branch main   # once
+npx wrangler pages deploy ../../pages-dist --project-name ai-gym-app-curso --branch main
 ```
 
-Check on the HTTPS URL in Chrome:
-- `crossOriginIsolated === true` in the console;
-- sign up and sign in work;
-- start and finish a workout;
-- the console shows no errors.
+Notes from the first run (wrangler 4.171.1): the first `pages project create` tried to register a `workers.dev`
+subdomain called `app`, failed, and on the way ran its own `expo export` with the local `app/.env` values into
+`app/dist` and wrote `app/wrangler.jsonc` plus a `wrangler` dev dependency. Those working-tree changes were gone before
+the next commit (`git status` clean), `app/node_modules` was reinstalled with `npm ci --ignore-scripts`, and `dist`
+was exported again as in step 2; re-running with `--force` (once) created the project directly on Pages. Check
+`git status` and the bundle's Supabase URL after any wrangler command that runs inside `app/`. Cloudflare reported
+no redirect-loop warning for `_redirects`, so the file is published unchanged.
 
-Then set the Site URL in Supabase (step 1.3).
+Checked on the `pages.dev` URL in Chrome (Playwright on the installed Chrome, 390 × 844 and 1280 × 800):
+- `/`, `/progress` and `/training/summary/x` answer 200 with COOP `same-origin` and COEP `credentialless`;
+  the wasm files answer `application/wasm`;
+- `crossOriginIsolated === true`, `SharedArrayBuffer` defined;
+- sign-in works; at 390 px a free workout can be started, a set completed, "Terminar entrenamiento" tapped and the
+  summary opens;
+- requests go only to the site and to `tueznndzxhloxncwnclz.supabase.co`; no iframe or badge; no console errors.
 
-## 4. Windows installer — verified (with placeholder values)
+On Netlify (before the switch) sign-up, onboarding, sign-in and finishing a workout at 1280 px also worked, with
+the same headers.
 
-From `desktop/`, after step 2 (it copies `app/dist`):
+## 4. Windows installer — verified 2026-12-08 with the hosted values
+
+From `desktop/`, after step 2 (it copies `app/dist`; the Windows app is not affected by the Pages copy above):
 
 ```bash
 npm ci
@@ -73,45 +105,58 @@ node node_modules/electron/install.js     # downloads the Electron binary if npm
 npm run dist:win                           # copy-web + electron-builder --win nsis --x64
 ```
 
-Output: `desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe` (about 126 MB, unsigned).
+Output: `desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe` (126 MB, unsigned). Installed for the current user with
+`AI-Gym-App-Setup-1.0.0-x64.exe /S` (no SmartScreen prompt for a locally built file; a downloaded copy shows it,
+choose "More info → Run anyway"): `%LOCALAPPDATA%\Programs\AI Gym App`, desktop shortcut. Driven over CDP
+(`"AI Gym App.exe" --remote-debugging-port=9333`; Playwright's `_electron.launch` cannot start the packaged app):
+`aigym://app/sign-in` loads cross-origin isolated with `SharedArrayBuffer`, sign-in works, no console errors.
 
-Verified 2026-12-07, with the dev shell and with the packaged `release/win-unpacked` app:
-- it loads `aigym://app/sign-in`;
-- `crossOriginIsolated` is true, `SharedArrayBuffer` exists and the OPFS root opens;
-- the sign-in screen renders.
+## 5. Android APK with EAS Build — verified 2026-12-08
 
-That build used placeholder Supabase values: **rebuild after step 2 with the hosted values.** Then install it the
-way a user would (run the .exe and accept SmartScreen's "Run anyway") and sign in.
+`app/eas.json` profile `preview` carries the hosted URL and anon key. EAS rejects an empty env value, so
+`EXPO_PUBLIC_COACH_API_URL` is left out (the app treats a missing value like an empty one: coach not configured).
 
-## 5. Android APK with EAS Build — not run
+```bash
+npx eas-cli@latest whoami
+npx eas-cli@latest init --non-interactive --force   # project @hiram024/ai-gym-app; keep only extra.eas.projectId and owner
+npx eas-cli@latest build -p android --profile preview --no-wait --non-interactive
+```
 
-1. In `app/eas.json`, profile `preview`, replace `REPLACE-WITH-PROJECT-REF` and `REPLACE-WITH-ANON-OR-PUBLISHABLE-KEY` with the hosted values. Leave `EXPO_PUBLIC_COACH_API_URL` empty.
-2. From `app/`:
-   ```bash
-   npx eas-cli@latest login
-   npx eas-cli@latest init                   # links the Expo project; writes extra.eas.projectId into app.json
-   npx eas-cli@latest build -p android --profile preview
-   ```
-   The free tier queues builds; start this early. EAS generates and keeps the Android keystore.
-3. Download the `.apk` from the build page. Install it on the test phone (Galaxy A25, `adb install <file>.apk` or
-   open the file on the phone) and sign in using normal internet, without `adb reverse`.
-4. Fallback only if EAS fails: local release build after installing, with `sdkmanager`, a CMake whose ninja is 1.12
-   or newer (O-13).
+`eas init` also wrote `ios.infoPlist: {}` and `extra.router.asyncRoutes` into `app.json`; both were removed (the
+router value already comes from the plugin). EAS created and keeps the Android keystore. Each build took about
+20–30 minutes on the free tier.
 
-## 6. Cross-platform check (the delivery's key evidence)
+The first APK (build `db1a0af9`) crashed right after sign-in once the account had a workout from today or yesterday:
+`TypeError: undefined cannot be used as a constructor` in `postDay` (History feed) — Hermes on Android has no
+`Intl.RelativeTimeFormat`. Fixed in `a0f44b1` with a fallback and tests; the delivered APK is build `a10e249e`.
 
-With **one** account:
-1. Finish a workout on the APK; it appears with its XP on the web and in the Windows app.
-2. Create a routine in the Windows app; it appears on the phone.
+Installed on the Galaxy A25 (Android, `R5CX239K4BE`) with `adb install -r`, **no `adb reverse`**, normal internet:
+sign-up, onboarding, a workout from a routine with the rest timer, finish, celebrations and summary (+100 XP
+"confirmed") all worked; upgrading over the crashing build kept the locally saved workout. Still a risk on Hermes:
+`structuredClone` in `history-screen.tsx` (editing a finished session) was not exercised.
 
-Take a screenshot of each platform for the README and the slides.
+Fallback only if EAS fails: local release build after installing, with `sdkmanager`, a CMake whose ninja is 1.12
+or newer (O-13). Not needed.
+
+## 6. Cross-platform check — verified 2026-12-08
+
+One account (`aigym.entrega.1208@example.com`, created on the web):
+
+| Step | Android APK | Web (pages.dev) | Windows .exe |
+| --- | --- | --- | --- |
+| Routine "Rutina desde Windows" created in the Windows app | appears under My routines after a fresh sign-in | — | created and saved |
+| Workout finished on the APK from that routine (+100 XP confirmed) | summary | in Recent activity; level 2, 100 / 250 XP | in Recent activity; level 2, 100 / 250 XP; level-up celebration shown once |
+| Two free workouts finished on the web earlier | counted in level and week (1 / 3 days) | — | in Recent activity |
+
+Screenshots for the README: `docs/images/android-resumen.png`, `docs/images/web-inicio.png`,
+`docs/images/windows-inicio.png`.
 
 ## 7. GitHub Release
 
 ```bash
-gh release create v1.0.0 --title "AI Gym App 1.0.0" \
-  --notes "Web: <netlify-url>. Android APK and Windows installer attached." \
+gh release create v1.0.0 --target main --title "AI Gym App 1.0.0" \
+  --notes "Web: https://ai-gym-app-curso.pages.dev. Android APK and Windows installer attached." \
   AI-Gym-App-1.0.0.apk desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe
 ```
 
-Then replace `PENDIENTE_URL_WEB` and `PENDIENTE_URL_RELEASE` in the root README, and remove its notice.
+`--target main` matters: the repository's default branch is not `main`.
