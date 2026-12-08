@@ -101,6 +101,10 @@ hizo con esa rutina en el teléfono, y la web y Windows muestran el mismo histor
 
 ## Arquitectura
 
+![Arquitectura: app ⇄ Supabase](docs/images/architecture.png)
+
+Fuente editable: [docs/architecture/architecture.excalidraw](docs/architecture/architecture.excalidraw) (ábrela en excalidraw.com).
+
 ```mermaid
 flowchart LR
   subgraph Clientes["Mismo código: app/ (Expo + React Native)"]
