@@ -18,6 +18,7 @@ import { isQualifyingSession, sessionLocalDate } from '@/features/progress/calc/
 import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale, useT, type Locale, type Translate } from '@/i18n';
+import { formatPast } from '@/i18n/relative-time';
 
 import { routineMinutes, SyncBadge } from './common';
 import { useStartSession } from './start-session';
@@ -28,8 +29,7 @@ const RECENT = 60;
 /** "today", "2 days ago", "3 weeks ago" from local dates (YYYY-MM-DD). */
 export function lastDone(date: string, today: string, locale: Locale): string {
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  return days < 14 ? rtf.format(-days, 'day') : rtf.format(-Math.floor(days / 7), 'week');
+  return days < 14 ? formatPast(days, 'day', locale) : formatPast(Math.floor(days / 7), 'week', locale);
 }
 
 type ListedRoutine = RoutineDoc & SyncMeta;
