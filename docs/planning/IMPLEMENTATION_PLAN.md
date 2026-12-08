@@ -710,8 +710,19 @@ Checks run in `app/` at `a0f44b1`: `npm run typecheck` exit 0; `npm run lint` ex
 41 suites passed, 1 skipped; 379 tests passed, 11 skipped. Backend suites were not re-run (no backend change).
 
 Not run or not verified: iOS (O-06); a downloaded copy of the installer through SmartScreen (the local file was
-installed with `/S`); `structuredClone` on Hermes (session edit, `history-screen.tsx`); the coach service and
-Gemini (not deployed; the Coach tab says so); Google sign-in (not configured).
+installed with `/S`); the coach service and
+Gemini (not deployed; hidden since the rebuild, D-39); Google sign-in (not configured).
+
+### Delivery rebuild 2026-12-08
+
+Two changes, then one rebuild of each platform from the new `main` ([RELEASE.md §8](../guides/RELEASE.md)):
+
+- `fix(workouts)`: editing a finished session copies it with a JSON round trip instead of `structuredClone`.
+  Tested first on the v1.0.0 APK (Galaxy A25, `adb logcat`): no crash, the edit saved, so this Hermes build has
+  the global; the fix removes the dependency. A test deletes `structuredClone` and fails without the fix.
+- `feat(nav)`: D-39, the coach is hidden when its service is not configured: four tabs on the phone, the web bar
+  and the desktop rail, no "ask the coach" suggestion on Train, no training-profile link in settings. Tests cover
+  both cases (no URL: four tabs and no entries; URL set: five tabs).
 
 ---
 

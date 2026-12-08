@@ -132,8 +132,10 @@ The first APK (build `db1a0af9`) crashed right after sign-in once the account ha
 
 Installed on the Galaxy A25 (Android, `R5CX239K4BE`) with `adb install -r`, **no `adb reverse`**, normal internet:
 sign-up, onboarding, a workout from a routine with the rest timer, finish, celebrations and summary (+100 XP
-"confirmed") all worked; upgrading over the crashing build kept the locally saved workout. Still a risk on Hermes:
-`structuredClone` in `history-screen.tsx` (editing a finished session) was not exercised.
+"confirmed") all worked; upgrading over the crashing build kept the locally saved workout. `structuredClone` in
+`history-screen.tsx` (editing a finished session) was then tested on that APK with `adb logcat`: History, a
+finished workout, Edit workout, reps 8 → 10, Save changes — no crash, the change saved. It is replaced anyway
+by a JSON copy (section 8), so the edit does not depend on that global.
 
 Fallback only if EAS fails: local release build after installing, with `sdkmanager`, a CMake whose ninja is 1.12
 or newer (O-13). Not needed.
@@ -160,3 +162,22 @@ gh release create v1.0.0 --target main --title "AI Gym App 1.0.0" \
 ```
 
 `--target main` matters: the repository's default branch is not `main`.
+
+## 8. Rebuild 2026-12-08: coach hidden, session edit without `structuredClone`
+
+User decision D-39: with no coach service configured (`EXPO_PUBLIC_COACH_API_URL` unset, as in all three
+delivery builds), the Coach tab and its entry points are hidden; the app shows four tabs. Same release, same
+links: rebuild all three from the new `main`, then replace the assets.
+
+1. APK: `npx eas-cli@latest build -p android --profile preview`, then `adb install -r` and check sign-in, four
+   tabs, editing a finished workout and a quick workout.
+2. Web: export as in section 2, deploy as in section 3 (copy with `assets/vendor`). Check the bundle points at
+   `tueznndzxhloxncwnclz` and not `127.0.0.1:54321`, four tabs at 390 px, a four-section rail at 1440 px,
+   `crossOriginIsolated`, clean console.
+3. Windows: `npm run dist:win` in `desktop/` with that export; install and check four tabs.
+4. Replace the assets in the same release:
+
+```bash
+gh release upload v1.0.0 AI-Gym-App-1.0.0.apk desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe --clobber
+```
+

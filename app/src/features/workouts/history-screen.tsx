@@ -76,7 +76,9 @@ export function HistoryScreen() {
 
 function stripMeta(doc: SessionDoc & SyncMeta): SessionDoc {
   const { serverRevision: _r, pendingOps: _p, conflict: _c, ...rest } = doc;
-  return structuredClone(rest);
+  // A SessionDoc is plain JSON. A JSON round trip deep-copies it on every engine; structuredClone is not
+  // guaranteed on Hermes (Android), where a missing global would crash "Edit workout".
+  return JSON.parse(JSON.stringify(rest)) as SessionDoc;
 }
 
 /** Completed-session detail with edit (validated full replace) and delete (SESSION-04). */

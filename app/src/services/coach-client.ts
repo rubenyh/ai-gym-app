@@ -3,6 +3,7 @@ import {
   type CoachDraftRequest,
   type CoachDraftResponse,
 } from '@/domain/contracts';
+import { coachApiUrl } from '@/services/coach-config';
 import { supabase } from '@/services/supabase/client';
 
 /** Coach API (services/coach-api). Sends only the user's Supabase access token; never any secret. */
@@ -22,10 +23,7 @@ export class CoachApiError extends Error {
 // Server budget is 90 s (D-04); give the HTTP call a little more before giving up locally.
 const REQUEST_TIMEOUT_MS = 100_000;
 
-export function coachApiUrl(): string | null {
-  const url = process.env.EXPO_PUBLIC_COACH_API_URL?.trim();
-  return url ? url.replace(/\/+$/, '') : null;
-}
+export { coachApiUrl };
 
 async function call(path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<CoachDraftResponse> {
   const base = coachApiUrl();

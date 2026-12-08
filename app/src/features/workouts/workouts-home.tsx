@@ -19,6 +19,7 @@ import { useIsDesktop } from '@/hooks/use-desktop';
 import { useTheme } from '@/hooks/use-theme';
 import { useLocale, useT, type Locale, type Translate } from '@/i18n';
 import { formatPast } from '@/i18n/relative-time';
+import { isCoachAvailable } from '@/services/coach-config';
 
 import { routineMinutes, SyncBadge } from './common';
 import { useStartSession } from './start-session';
@@ -71,7 +72,8 @@ export function WorkoutsHome() {
   const routines = showArchived ? data.routines : active;
   const todayRoutineId = data.program?.days.find((d) => d.weekday === isoWeekday(today))?.routineId ?? null;
   const goEdit = (id: string) => router.push({ pathname: '/training/routine/[id]', params: { id } });
-  const coachCard = (
+  // The coach suggestion opens the Coach tab, which this build may not offer (D-39).
+  const coachCard = isCoachAvailable() ? (
     <View style={[styles.coach, desktop && styles.coachDesktop, { borderColor: theme.borderStrong }]}>
       <CoachCharacter who={team.coach} mood="thinking" size={desktop ? 90 : 60} />
       <ThemedText style={styles.coachText}>{t('workouts.askCoach', { coach: coachName(team.coach) })}</ThemedText>
@@ -79,7 +81,7 @@ export function WorkoutsHome() {
         <ThemedText style={[styles.askText, { color: theme.brand }]}>{t('workouts.ask')}</ThemedText>
       </Pressable>
     </View>
-  );
+  ) : null;
 
   return (
     <ThemedView style={styles.flex}>
@@ -168,7 +170,7 @@ export function WorkoutsHome() {
                   />
                 </View>
               ))}
-              <View style={styles.gridCell}>{coachCard}</View>
+              {coachCard ? <View style={styles.gridCell}>{coachCard}</View> : null}
             </View>
           ) : (
             routines.map((r) => (
