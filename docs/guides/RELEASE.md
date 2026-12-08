@@ -42,7 +42,7 @@ never end up in the build:
 rm -rf dist
 EXPO_PUBLIC_SUPABASE_URL=https://tueznndzxhloxncwnclz.supabase.co \
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from app/eas.json> \
-EXPO_PUBLIC_COACH_API_URL= \
+EXPO_PUBLIC_COACH_API_URL=https://ai-gym-coach-api.vercel.app \
 npx expo export -p web
 ```
 
@@ -193,7 +193,7 @@ The README screenshots `docs/images/web-inicio.png` and `docs/images/windows-ini
 showed the Coach tab); `android-resumen.png` shows no tabs and stays.
 
 
-## 9. Coach service on Vercel (O-09) — prepared 2026-12-08, not deployed
+## 9. Coach service on Vercel (O-09) — deployed 2026-12-08
 
 Free hosting: Vercel Hobby (Python functions, up to 300 s per request; the coach budget is 90 s, `vercel.json` sets
 `maxDuration` 120). Cloudflare Containers was dropped because it needs the paid Workers plan. The Vercel project root
@@ -201,6 +201,11 @@ is `services/coach-api`: `index.py` exposes `app`, dependencies come from `pypro
 inside the package (`coach_api/assets/`, kept identical to the app's copy by `tests/test_catalog_copy.py`), and
 `.vercelignore` keeps `.env`, `.venv` and tests out of the upload. **Verified locally:** `uvicorn index:app` answers
 `/health` with `providerConfigured: true` and 1324 exercises. Hobby is for non-commercial use, which fits the course.
+
+**Deployed 2026-12-08:** project `ai-gym-coach-api`, production URL **https://ai-gym-coach-api.vercel.app**. Checked: `/health` 200 with
+1324 exercises; no token and an invalid token both 401 (verified against hosted Supabase Auth); CORS preflight allowed
+for the Pages site and `aigym://app`, refused (400) for any other origin; `.env.local` is not served. The five Config
+variables are set; `OPENAI_API_KEY` (Secret) is set by the user, then a redeploy (`deploy --prod`) applies it.
 
 ```bash
 cd services/coach-api
