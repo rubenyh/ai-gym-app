@@ -6,10 +6,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-def _default_catalog() -> Path:
-    """Repo layout default. Resolved only when COACH_CATALOG_PATH is unset: a shallow install (container) has no
-    parents[3]."""
-    return Path(__file__).resolve().parents[3] / "app" / "assets" / "catalog" / "exercises.v1.json"
+# Copy of app/assets/catalog/exercises.v1.json inside the package, so a deploy rooted at services/coach-api (Vercel)
+# or an installed package has it. tests/test_catalog_copy.py keeps the two files identical.
+DEFAULT_CATALOG = Path(__file__).resolve().parent / "assets" / "exercises.v1.json"
 
 # Versioned training bounds used by validate_draft. Sanity limits for a generated plan, NOT medical
 # guarantees. Change values only by bumping the version.
@@ -72,6 +71,6 @@ class Settings:
             max_candidates=int(env("COACH_MAX_CANDIDATES", "120")),
             user_requests_per_hour=int(env("COACH_USER_REQUESTS_PER_HOUR", "10")),
             daily_request_cap=int(env("COACH_DAILY_REQUEST_CAP", "200")),
-            catalog_path=Path(env("COACH_CATALOG_PATH") or _default_catalog()),
+            catalog_path=Path(env("COACH_CATALOG_PATH") or DEFAULT_CATALOG),
             cors_origins=tuple(o.strip() for o in env("COACH_CORS_ORIGINS", "").split(",") if o.strip()),
         )

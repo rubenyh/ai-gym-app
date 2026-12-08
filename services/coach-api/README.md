@@ -64,15 +64,19 @@ Set the server-only variables from the repo-root [.env.example](../../.env.examp
 `GET /health` reports whether a provider and the catalog (`app/assets/catalog/exercises.v1.json`) are loaded.
 Logs carry draft IDs, statuses and error codes only, never tokens or profile/request text.
 
-## Container (hosting, O-09)
+## Hosting (O-09)
 
-From the repo root (the root `.dockerignore` allowlists only the service and the exercise catalog):
+Hosted on Vercel Hobby (free): `index.py` exposes `app`, `vercel.json` sets `maxDuration`. Steps and env vars:
+[RELEASE.md section 9](../../docs/guides/RELEASE.md). The exercise catalog ships in `coach_api/assets/` (a copy of
+`app/assets/catalog/exercises.v1.json`; `tests/test_catalog_copy.py` fails if they differ).
+
+Container for local runs or another host, from the repo root (the root `.dockerignore` allowlists only the service):
 
 ```sh
 docker build -f services/coach-api/Dockerfile -t coach-api .
 docker run -p 8000:8000 --env-file .env coach-api   # repo-root .env from .env.example (gitignored)
 ```
 
-The image listens on `$PORT` (default 8000) and sets `COACH_CATALOG_PATH` to the bundled catalog. `.env` is never in the image (allowlist).
+The image listens on `$PORT` (default 8000). `.env` is never in the image (allowlist).
 Secrets: on a host, use its secret/env settings; never pass them as build arguments, `-e KEY=value` on the command line
 (shell history) or bake them into the image. `/health` and the logs never print them.

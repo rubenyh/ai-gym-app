@@ -1,0 +1,7 @@
+.venv
+.env
+.env.*
+tests
+Dockerfile
+**/__pycache__
+*.egg-info
