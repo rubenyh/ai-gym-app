@@ -106,6 +106,8 @@ export interface SessionRepository {
   previousResults(key: ExerciseKey, excludeSessionId?: string): PreviousResult | null;
   restTimer(): RestTimer;
   startRestTimer(sessionId: string, seconds: number, now?: Date): void;
+  /** Pushes the running timer's deadline back; the bar keeps its progress (duration grows too). */
+  extendRestTimer(seconds: number): void;
   clearRestTimer(): void;
 }
 
@@ -115,7 +117,7 @@ export type HistoryCursor = { completedAt: string; id: string };
 export type AccountSettingsInput = Pick<AccountSettingsDoc, 'displayName' | 'visibility' | 'weightUnit' | 'lengthUnit' | 'timezone'> & {
   /** Requested weekly goal; applies from the next local week after the edit (never the current week). */
   targetDays: number;
-};
+} & Partial<Pick<AccountSettingsDoc, 'coachWho' | 'petWho'>>;
 
 export interface AccountSettingsRepository {
   /** Local view including unsynced edits; `pendingOps > 0` means NOT yet applied on the server. */

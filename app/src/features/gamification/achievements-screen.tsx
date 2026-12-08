@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { petStageName, PetCharacter } from '@/components/characters/characters';
+import { useTeam } from '@/features/account/team';
 import { FormScreen } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
 import { Muted, PENDING_LABEL, Section } from '@/features/progress/ui';
@@ -13,18 +14,19 @@ import { badgeDescription, badgeLabel, rules } from './rules';
 export function AchievementsScreen() {
   const t = useT();
   const { summary, progression: p } = useProgressData();
+  const { pet } = useTeam();
   const unlocked = new Map((summary?.badges ?? []).map((b) => [b.badgeId, b.unlockedAt]));
 
   return (
     <FormScreen title="Achievements">
       <Section title="Pet growth">
-        <PetCharacter stage={p.petStage} />
+        <PetCharacter who={pet} stage={p.petStage} />
         {rules.petStageLevels.map((level, i) => {
           const stage = i + 1;
           const open = p.petStage >= stage;
           return (
-            <ThemedText key={level} type="small" accessibilityLabel={`${petStageName(stage, t)}, level ${level}, ${open ? 'unlocked' : 'locked'}`}>
-              {open ? '✓' : '🔒'} {petStageName(stage, t)} — level {level}
+            <ThemedText key={level} type="small" accessibilityLabel={`${petStageName(pet, stage, t)}, level ${level}, ${open ? 'unlocked' : 'locked'}`}>
+              {open ? '✓' : '🔒'} {petStageName(pet, stage, t)} — level {level}
             </ThemedText>
           );
         })}

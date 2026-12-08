@@ -29,7 +29,7 @@ export function ListRow({ title, subtitle, right, onPress }: { title: string; su
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 2 },
   text: { flex: 1, gap: 2 },
   title: { fontFamily: 'Nunito_700Bold' },
 });

@@ -1,29 +1,33 @@
 import { randomUUID } from 'expo-crypto';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Spacing } from '@/constants/theme';
-import { Button, Choice, FormMessage, TextField } from '@/components/form';
-import { Card, Row, SectionTitle, SmallButton, Screen } from '@/components/ui/layout';
+import { FormMessage } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Icon, PressableButton, SegmentedControl } from '@/components/ui';
+import { Toast } from '@/components/ui/toast';
 import { useRepositories } from '@/db/repositories-context';
+import { borderWidth, minTouchTarget, spacing } from '@/design/tokens';
 import { routineDoc, type LoadMode, type RoutineDoc } from '@/domain/contracts';
 import type { ExerciseSummary } from '@/domain/repositories';
 import { formatWeight, parseWeight, type WeightUnit } from '@/domain/units';
 import { ExercisePicker } from '@/features/catalog/catalog-screen';
+import { useTheme } from '@/hooks/use-theme';
+import { useT, type MessageKey, type Translate } from '@/i18n';
 
-import { confirmDestructive, errorMessage, parseReps, SyncBadge, useWeightUnit } from './common';
+import { confirmDestructive, errorMessage, formatClock, parseReps, routineMinutes, SyncBadge, useWeightUnit } from './common';
 import { loadLabel } from './set-row';
 
 type DraftSet = { id: string; reps: string; load: string };
 type DraftExercise = { id: string; exerciseKey: string; exerciseName: string; notes: string; rest: string; loadMode: LoadMode; sets: DraftSet[] };
 
-export const LOAD_MODES = [
-  { value: 'external', label: 'External' },
-  { value: 'bodyweight', label: 'Bodyweight' },
-  { value: 'assisted', label: 'Assisted' },
-] as const;
+const LOAD_MODES: readonly LoadMode[] = ['external', 'bodyweight', 'assisted'];
+const MAX_SETS = 50;
+/** How long the "saved" toast shows before the editor closes. The routine is already saved when it appears. */
+const TOAST_MS = 1200;
 
 function toDraft(doc: RoutineDoc, unit: WeightUnit): DraftExercise[] {
   return doc.exercises.map((e) => ({
@@ -44,24 +48,36 @@ export function buildRoutine(
   notes: string,
   exercises: DraftExercise[],
   unit: WeightUnit,
+  t: Translate,
 ): RoutineDoc | string {
   const out: RoutineDoc['exercises'] = [];
   for (const [i, e] of exercises.entries()) {
     const rest = parseReps(e.rest);
-    if (Number.isNaN(rest) || (rest !== null && rest > 3600)) return `${e.exerciseName}: rest must be 0–3600 seconds.`;
+    if (Number.isNaN(rest) || (rest !== null && rest > 3600)) return t('routine.errRest', { name: e.exerciseName });
     const sets = [];
     for (const [j, s] of e.sets.entries()) {
       const reps = parseReps(s.reps);
-      if (Number.isNaN(reps)) return `${e.exerciseName} set ${j + 1}: target reps must be a whole number.`;
+      if (Number.isNaN(reps)) return t('routine.errReps', { name: e.exerciseName, n: j + 1 });
       const load = e.loadMode === 'bodyweight' ? null : parseWeight(s.load, unit);
-      if (load !== null && (Number.isNaN(load) || load > 1_000_000)) return `${e.exerciseName} set ${j + 1}: enter a valid ${unit} value.`;
+      if (load !== null && (Number.isNaN(load) || load > 1_000_000)) return t('routine.errLoad', { name: e.exerciseName, n: j + 1, unit });
       sets.push({ id: s.id, position: j, targetReps: reps, targetLoadGrams: load, loadMode: e.loadMode });
     }
     out.push({ id: e.id, position: i, exerciseKey: e.exerciseKey, exerciseName: e.exerciseName, notes: e.notes, restSeconds: rest, sets });
   }
   const parsed = routineDoc.safeParse({ ...base, name: name.trim(), notes, exercises: out });
-  if (!parsed.success) return name.trim() ? 'Check the routine: at most 50 exercises and 50 sets each.' : 'Enter a routine name.';
+  if (!parsed.success) return name.trim() ? t('routine.errLimits') : t('routine.errName');
   return parsed.data;
+}
+
+/** "6–8 reps · descanso 1:30" from whatever targets the draft has. */
+export function exerciseMeta(e: Pick<DraftExercise, 'rest' | 'sets'>, t: Translate): string {
+  const reps = e.sets.map((s) => parseReps(s.reps)).filter((r): r is number => typeof r === 'number' && !Number.isNaN(r));
+  const rest = parseReps(e.rest);
+  const parts = [
+    reps.length ? t('logger.targetReps', { reps: Math.min(...reps) === Math.max(...reps) ? reps[0] : `${Math.min(...reps)}–${Math.max(...reps)}` }) : null,
+    typeof rest === 'number' && !Number.isNaN(rest) ? t('logger.restMeta', { time: formatClock(rest * 1000) }) : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : t('routine.noTargets');
 }
 
 function move<T>(list: T[], from: number, to: number): T[] {
@@ -74,6 +90,8 @@ function move<T>(list: T[], from: number, to: number): T[] {
 
 /** Routine create/edit (PLAN-01). Edits a local draft; saves the whole document at once. */
 export function RoutineEditor({ id }: { id: string }) {
+  const t = useT();
+  const theme = useTheme();
   const repos = useRepositories();
   const unit = useWeightUnit();
   const isNew = id === 'new';
@@ -82,14 +100,22 @@ export function RoutineEditor({ id }: { id: string }) {
   const [name, setName] = useState(existing?.name ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [exercises, setExercises] = useState<DraftExercise[]>(() => (existing ? toDraft(existing, unit) : []));
+  const [openId, setOpenId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => (router.canGoBack() ? router.back() : router.replace('/workouts')), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   if (!isNew && !existing) {
     return (
-      <Screen>
-        <FormMessage text="This routine was not found on this device." />
-      </Screen>
+      <ThemedView style={[styles.flex, styles.content]}>
+        <FormMessage text={t('routine.notFound')} />
+      </ThemedView>
     );
   }
 
@@ -97,117 +123,338 @@ export function RoutineEditor({ id }: { id: string }) {
 
   function addExercise(e: ExerciseSummary) {
     const sets = [0, 1, 2].map(() => ({ id: randomUUID(), reps: '', load: '' }));
-    setExercises((list) => [
-      ...list,
-      { id: randomUUID(), exerciseKey: e.key, exerciseName: e.name, notes: '', rest: '90', loadMode: e.loadMode, sets },
-    ]);
+    setExercises((list) => [...list, { id: randomUUID(), exerciseKey: e.key, exerciseName: e.name, notes: '', rest: '90', loadMode: e.loadMode, sets }]);
   }
 
   function save() {
-    const doc = buildRoutine(base, name, notes, exercises, unit);
+    if (saved) return;
+    const doc = buildRoutine(base, name, notes, exercises, unit, t);
     if (typeof doc === 'string') return setError(doc);
     try {
       repos.routines.save(doc);
-      router.back();
+      setError(null);
+      setSaved(true);
     } catch (e) {
       setError(errorMessage(e));
     }
   }
 
+  const totalSets = exercises.reduce((n, e) => n + e.sets.length, 0);
+  const minutes = routineMinutes({
+    exercises: exercises.map((e) => {
+      const rest = parseReps(e.rest);
+      return { sets: e.sets, restSeconds: rest === null || Number.isNaN(rest) ? null : rest };
+    }),
+  });
+  const summary = [t('workouts.exercises', { count: exercises.length }), t('common.sets', { count: totalSets }), t('workouts.minutes', { minutes })].join(' · ');
+
   return (
-    <Screen>
-      {existing ? <SyncBadge meta={existing} /> : null}
-      <TextField label="Routine name" value={name} onChangeText={setName} maxLength={100} />
-      <TextField label="Notes" value={notes} onChangeText={setNotes} multiline maxLength={2000} />
-
-      <SectionTitle>Exercises</SectionTitle>
-      {exercises.length === 0 ? <ThemedText themeColor="textSecondary">No exercises yet.</ThemedText> : null}
-      {exercises.map((e, i) => (
-        <Card key={e.id}>
-          <ThemedText type="smallBold">
-            {i + 1}. {e.exerciseName}
-          </ThemedText>
-          <Row>
-            <SmallButton label="Up" accessibilityLabel={`Move ${e.exerciseName} up`} disabled={i === 0} onPress={() => setExercises((l) => move(l, i, i - 1))} />
-            <SmallButton
-              label="Down"
-              accessibilityLabel={`Move ${e.exerciseName} down`}
-              disabled={i === exercises.length - 1}
-              onPress={() => setExercises((l) => move(l, i, i + 1))}
+    <ThemedView style={styles.flex}>
+      <Stack.Screen
+        options={{
+          title: t(isNew ? 'routine.new' : 'routine.edit'),
+          headerTitleAlign: 'center',
+          headerLeft: () => (
+            <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.headerButton}>
+              <ThemedText themeColor="textSecondary" style={styles.headerText}>
+                {t('menu.cancel')}
+              </ThemedText>
+            </Pressable>
+          ),
+          headerRight: () => (
+            <Pressable accessibilityRole="button" onPress={save} disabled={saved} style={styles.headerButton}>
+              <ThemedText style={[styles.headerText, styles.headerSave, { color: theme.brand }]}>{t('routine.save')}</ThemedText>
+            </Pressable>
+          ),
+        }}
+      />
+      <SafeAreaView style={styles.flex} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {existing ? <SyncBadge meta={existing} /> : null}
+          <View style={styles.field}>
+            <ThemedText themeColor="textSecondary" style={styles.label}>
+              {t('routine.name')}
+            </ThemedText>
+            <TextInput
+              accessibilityLabel={t('routine.name')}
+              value={name}
+              onChangeText={setName}
+              maxLength={100}
+              placeholder={t('routine.namePlaceholder')}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.nameInput, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.borderStrong }]}
             />
-            <SmallButton label="Remove" accessibilityLabel={`Remove ${e.exerciseName}`} onPress={() => setExercises((l) => l.filter((_, j) => j !== i))} />
-          </Row>
-          <Choice label="Load mode" options={LOAD_MODES} value={e.loadMode} onChange={(loadMode) => update(i, { loadMode })} />
-          <TextField label="Rest (seconds)" keyboardType="number-pad" value={e.rest} onChangeText={(rest) => update(i, { rest })} />
-          {e.sets.map((s, j) => (
-            <View key={s.id} style={styles.set}>
-              <ThemedText type="smallBold">Set {j + 1}</ThemedText>
-              <TextField
-                label="Target reps"
-                accessibilityLabel={`${e.exerciseName} set ${j + 1} target reps`}
-                keyboardType="number-pad"
-                value={s.reps}
-                onChangeText={(reps) => update(i, { sets: e.sets.map((x) => (x.id === s.id ? { ...x, reps } : x)) })}
-              />
-              {e.loadMode !== 'bodyweight' ? (
-                <TextField
-                  label={`Target ${loadLabel(e.loadMode, unit).toLowerCase()}`}
-                  accessibilityLabel={`${e.exerciseName} set ${j + 1} target ${loadLabel(e.loadMode, unit).toLowerCase()}`}
-                  keyboardType="decimal-pad"
-                  placeholder="Optional"
-                  value={s.load}
-                  onChangeText={(load) => update(i, { sets: e.sets.map((x) => (x.id === s.id ? { ...x, load } : x)) })}
-                />
-              ) : null}
-              <SmallButton
-                label="Remove"
-                accessibilityLabel={`Remove ${e.exerciseName} set ${j + 1}`}
-                onPress={() => update(i, { sets: e.sets.filter((x) => x.id !== s.id) })}
-              />
-            </View>
-          ))}
-          <SmallButton
-            label="Add set"
-            accessibilityLabel={`Add set to ${e.exerciseName}`}
-            onPress={() => {
-              const last = e.sets.at(-1);
-              update(i, { sets: [...e.sets, { id: randomUUID(), reps: last?.reps ?? '', load: last?.load ?? '' }] });
-            }}
-          />
-        </Card>
-      ))}
-      <SmallButton label="Add exercise" onPress={() => setPicking(true)} />
-      <ExercisePicker visible={picking} onClose={() => setPicking(false)} onSelect={addExercise} />
+          </View>
 
-      <FormMessage text={error} />
-      <Button label="Save routine" onPress={save} />
-      {existing ? (
-        <Row>
-          <SmallButton
-            label={existing.archived ? 'Unarchive' : 'Archive'}
-            onPress={() =>
-              existing.archived
-                ? (repos.routines.setArchived(existing.id, false), router.back())
-                : confirmDestructive('Archive routine?', 'It is hidden from your list but stays readable in past workouts.', 'Archive', () => {
-                    repos.routines.setArchived(existing.id, true);
-                    router.back();
-                  })
-            }
-          />
-          <SmallButton
-            label="Delete"
-            accessibilityLabel="Delete routine"
-            onPress={() =>
-              confirmDestructive('Delete routine?', 'Past workouts are not changed.', 'Delete', () => {
-                repos.routines.delete(existing.id);
-                router.back();
-              })
-            }
-          />
-        </Row>
-      ) : null}
-    </Screen>
+          <View style={styles.sectionHead}>
+            <ThemedText accessibilityRole="header" style={styles.section}>
+              {t('routine.exercises')}
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.summary}>
+              {summary}
+            </ThemedText>
+          </View>
+          {exercises.length === 0 ? <ThemedText themeColor="textSecondary">{t('routine.empty')}</ThemedText> : null}
+          {exercises.map((e, i) => (
+            <ExerciseEditorRow
+              key={e.id}
+              exercise={e}
+              index={i}
+              count={exercises.length}
+              unit={unit}
+              open={openId === e.id}
+              onToggle={() => setOpenId((o) => (o === e.id ? null : e.id))}
+              onChange={(patch) => update(i, patch)}
+              onMove={(to) => setExercises((l) => move(l, i, to))}
+              onRemove={() => setExercises((l) => l.filter((_, j) => j !== i))}
+            />
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('logger.addExercise')}
+            onPress={() => setPicking(true)}
+            style={({ pressed }) => [styles.add, { borderColor: theme.borderStrong }, pressed && { backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText style={[styles.addText, { color: theme.brand }]}>{t('routine.add')}</ThemedText>
+          </Pressable>
+
+          <View style={styles.field}>
+            <ThemedText themeColor="textSecondary" style={styles.label}>
+              {t('routine.notes')}
+            </ThemedText>
+            <TextInput
+              accessibilityLabel={t('routine.notes')}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              maxLength={2000}
+              style={[styles.input, styles.notes, { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
+            />
+          </View>
+
+          {existing ? (
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <PressableButton
+                  variant="ghost"
+                  label={t(existing.archived ? 'routine.unarchive' : 'routine.archive')}
+                  onPress={() =>
+                    existing.archived
+                      ? (repos.routines.setArchived(existing.id, false), router.back())
+                      : confirmDestructive(t('routine.archiveTitle'), t('routine.archiveBody'), t('routine.archive'), () => {
+                          repos.routines.setArchived(existing.id, true);
+                          router.back();
+                        }, t('menu.cancel'))
+                  }
+                />
+              </View>
+              <View style={styles.flex}>
+                <PressableButton
+                  variant="ghost"
+                  label={t('routine.delete')}
+                  onPress={() =>
+                    confirmDestructive(t('routine.deleteTitle'), t('routine.deleteBody'), t('routine.deleteConfirm'), () => {
+                      repos.routines.delete(existing.id);
+                      router.back();
+                    }, t('menu.cancel'))
+                  }
+                />
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+        {saved ? <Toast text={t('routine.saved')} /> : null}
+        <View style={[styles.footer, { backgroundColor: theme.background, borderTopColor: theme.border }]}>
+          <FormMessage text={error} />
+          <PressableButton size="lg" label={t('routine.saveRoutine')} onPress={save} disabled={saved} testID="routine-save" />
+        </View>
+      </SafeAreaView>
+      <ExercisePicker visible={picking} onClose={() => setPicking(false)} onSelect={addExercise} />
+    </ThemedView>
   );
 }
 
-const styles = StyleSheet.create({ set: { gap: Spacing.one, paddingVertical: Spacing.one } });
+/** HANDOFF §3 ExerciseEditorRow: name, "reps · rest", − N + sets, remove. Tapping the name opens targets, rest, load type and order. */
+function ExerciseEditorRow({
+  exercise: e,
+  index,
+  count,
+  unit,
+  open,
+  onToggle,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  exercise: DraftExercise;
+  index: number;
+  count: number;
+  unit: WeightUnit;
+  open: boolean;
+  onToggle: () => void;
+  onChange: (patch: Partial<DraftExercise>) => void;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+}) {
+  const t = useT();
+  const theme = useTheme();
+  const n = e.sets.length;
+  const setSet = (id: string, patch: Partial<DraftSet>) => onChange({ sets: e.sets.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const addSet = () => {
+    const last = e.sets.at(-1);
+    onChange({ sets: [...e.sets, { id: randomUUID(), reps: last?.reps ?? '', load: last?.load ?? '' }] });
+  };
+  const stepStyle = [styles.step, { borderColor: theme.border, backgroundColor: theme.background }];
+  const inputStyle = [styles.input, styles.setInput, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }];
+
+  return (
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: open ? theme.brand : theme.border }]}>
+      <View style={styles.cardRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={e.exerciseName}
+          accessibilityHint={t('routine.detailsHint')}
+          accessibilityState={{ expanded: open }}
+          onPress={onToggle}
+          style={styles.nameCol}>
+          <ThemedText style={styles.exName} numberOfLines={2}>
+            {e.exerciseName}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.meta}>
+            {exerciseMeta(e, t)}
+          </ThemedText>
+        </Pressable>
+        <View style={styles.stepper}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('routine.lessSet', { name: e.exerciseName })}
+            accessibilityState={{ disabled: n <= 1 }}
+            disabled={n <= 1}
+            onPress={() => onChange({ sets: e.sets.slice(0, -1) })}
+            style={[stepStyle, n <= 1 && styles.disabled]}>
+            <Icon name="minus" size={18} strokeWidth={3} color={theme.text} />
+          </Pressable>
+          <ThemedText style={styles.count} accessibilityLabel={t('common.sets', { count: n })}>
+            {n}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('routine.moreSet', { name: e.exerciseName })}
+            accessibilityState={{ disabled: n >= MAX_SETS }}
+            disabled={n >= MAX_SETS}
+            onPress={addSet}
+            style={[stepStyle, n >= MAX_SETS && styles.disabled]}>
+            <Icon name="plus" size={18} strokeWidth={3} color={theme.text} />
+          </Pressable>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('routine.remove', { name: e.exerciseName })} onPress={onRemove} style={styles.remove}>
+          <Icon name="close" size={18} strokeWidth={2.6} color={theme.textSecondary} />
+        </Pressable>
+      </View>
+      {open ? (
+        <View style={styles.details}>
+          <SegmentedControl
+            accessibilityLabel={t('routine.loadMode')}
+            options={LOAD_MODES.map((m) => ({ value: m, label: t(`routine.load.${m}` as MessageKey) }))}
+            value={e.loadMode}
+            onChange={(loadMode) => onChange({ loadMode })}
+          />
+          <View style={styles.setRow}>
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.setLabel}>
+              {t('routine.restSeconds')}
+            </ThemedText>
+            <TextInput
+              accessibilityLabel={t('routine.restA11y', { name: e.exerciseName })}
+              keyboardType="number-pad"
+              placeholder={t('routine.secondsShort')}
+              placeholderTextColor={theme.textSecondary}
+              value={e.rest}
+              onChangeText={(rest) => onChange({ rest })}
+              style={inputStyle}
+            />
+          </View>
+          {e.sets.map((s, j) => (
+            <View key={s.id} style={styles.setRow}>
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.setLabel}>
+                {t('routine.set', { n: j + 1 })}
+              </ThemedText>
+              <TextInput
+                accessibilityLabel={t('routine.setField', { name: e.exerciseName, n: j + 1, field: t('logger.reps') })}
+                keyboardType="number-pad"
+                placeholder={t('logger.reps')}
+                placeholderTextColor={theme.textSecondary}
+                value={s.reps}
+                onChangeText={(reps) => setSet(s.id, { reps })}
+                style={inputStyle}
+              />
+              {e.loadMode !== 'bodyweight' ? (
+                <TextInput
+                  accessibilityLabel={t('routine.setField', { name: e.exerciseName, n: j + 1, field: loadLabel(e.loadMode, unit, t) })}
+                  keyboardType="decimal-pad"
+                  placeholder={unit}
+                  placeholderTextColor={theme.textSecondary}
+                  value={s.load}
+                  onChangeText={(load) => setSet(s.id, { load })}
+                  style={inputStyle}
+                />
+              ) : null}
+            </View>
+          ))}
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <PressableButton
+                variant="secondary"
+                label={t('routine.moveUp')}
+                accessibilityLabel={t('routine.moveUpA11y', { name: e.exerciseName })}
+                disabled={index === 0}
+                onPress={() => onMove(index - 1)}
+              />
+            </View>
+            <View style={styles.flex}>
+              <PressableButton
+                variant="secondary"
+                label={t('routine.moveDown')}
+                accessibilityLabel={t('routine.moveDownA11y', { name: e.exerciseName })}
+                disabled={index === count - 1}
+                onPress={() => onMove(index + 1)}
+              />
+            </View>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { gap: 14, padding: spacing.screenPhone, paddingTop: 16, paddingBottom: 32, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  headerButton: { minHeight: minTouchTarget, justifyContent: 'center', paddingHorizontal: 8 },
+  headerText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 20 },
+  headerSave: { fontFamily: 'Nunito_900Black' },
+  field: { gap: 6 },
+  label: { fontFamily: 'Nunito_800ExtraBold', fontSize: 13, lineHeight: 18 },
+  nameInput: { height: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth, fontFamily: 'Nunito_900Black', fontSize: 20 },
+  input: { minHeight: minTouchTarget, borderRadius: 12, borderWidth, paddingHorizontal: 12, fontFamily: 'Nunito_700Bold', fontSize: 16 },
+  notes: { minHeight: 72, paddingTop: 10, textAlignVertical: 'top' },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 },
+  section: { fontFamily: 'Nunito_900Black', fontSize: 18, lineHeight: 24 },
+  summary: { fontFamily: 'Nunito_700Bold', fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  card: { borderRadius: 18, borderWidth, padding: 10, paddingLeft: 12, gap: 10 },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nameCol: { flex: 1, minWidth: 0, minHeight: minTouchTarget, justifyContent: 'center' },
+  exName: { fontFamily: 'Nunito_900Black', fontSize: 15, lineHeight: 20 },
+  meta: { fontFamily: 'Nunito_700Bold', fontSize: 12, lineHeight: 16 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  step: { width: minTouchTarget, height: minTouchTarget, borderRadius: 12, borderWidth, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 24, textAlign: 'center', fontFamily: 'Nunito_900Black', fontSize: 17, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  remove: { width: minTouchTarget, height: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.4 },
+  details: { gap: 8 },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  setLabel: { width: 76 },
+  setInput: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', gap: 10 },
+  add: { height: 52, borderRadius: 16, borderWidth, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addText: { fontFamily: 'Nunito_900Black', fontSize: 16, lineHeight: 22 },
+  footer: { gap: 8, paddingHorizontal: spacing.screenPhone, paddingTop: 12, paddingBottom: 14, borderTopWidth: borderWidth },
+});

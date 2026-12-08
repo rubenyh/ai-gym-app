@@ -21,6 +21,13 @@ jest.mock('expo-router/ui', () => ({
     jest.requireActual<typeof import('react')>('react').cloneElement(children, { isFocused: name === 'index' }),
 }));
 jest.mock('@/features/workouts/active-session-bar', () => ({ ActiveSessionBar: () => null }));
+jest.mock('expo-router', () => ({ Link: ({ children }: { children: ReactNode }) => children }));
+jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
+jest.mock('@/features/account/account-provider', () => ({
+  useAccount: () => ({ state: { kind: 'ready', account: { profile: { displayName: 'Ana' } } } }),
+}));
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 1, pet: 2 }) }));
+jest.mock('@/db/repositories-context', () => ({ useLocalQuery: () => ({ level: 6 }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
 
 function setWidth(width: number) {
@@ -35,6 +42,9 @@ describe('AppTabs (web)', () => {
     expect(screen.getByText('AI Gym')).toBeTruthy();
     for (const tab of TABS) expect(screen.getByText(tab.label)).toBeTruthy();
     expect(screen.getByText('Home')).toBeTruthy();
+    expect(screen.getByText('Brote · Level 6')).toBeTruthy();
+    expect(screen.getByText('Coach: Vale · Change')).toBeTruthy();
+    expect(screen.getByText('Ana · Settings')).toBeTruthy();
   });
 
   it('renders a horizontal bottom bar without wordmark at phone width', async () => {

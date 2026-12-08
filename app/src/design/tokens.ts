@@ -1,71 +1,118 @@
 import type { WithSpringConfig } from 'react-native-reanimated';
 
 export type Palette = {
-  text: string;
-  textSecondary: string;
   background: string;
   backgroundElement: string;
   backgroundSelected: string;
   border: string;
-  /** Interactive control outlines (inputs, unchecked toggles): >= 3:1 on background and backgroundElement. */
   borderStrong: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
   brand: string;
   brandDeep: string;
   onBrand: string;
+  brandSoft: string;
+  brandSoftBorder: string;
+  brandSofter: string;
+  track: string;
+  missedBar: string;
   warm: string;
   warmDeep: string;
   onWarm: string;
-  success: string;
-  successDeep: string;
+  warmSoft: string;
+  warmBorder: string;
   danger: string;
-  link: string;
+  like: string;
+  toast: string;
+  onToast: string;
+  celebrationBackground: string;
+  celebrationText: string;
+  celebrationTextSecondary: string;
+  celebrationKicker: string;
+  celebrationHalo: string;
+  /** Modal backdrop; not in tokens.json, kept here so no color lives outside the theme. */
+  scrim: string;
 };
 
+/** Values from the cream and sage handoff `tokens.json` (`color.light` / `color.dark`). */
 export const palette: Record<'light' | 'dark', Palette> = {
   light: {
-    text: '#23264F',
-    textSecondary: '#555985',
-    background: '#EEE9FB',
-    backgroundElement: '#FFFFFF',
-    backgroundSelected: '#DDD6F5',
-    border: '#CFC7EE',
-    borderStrong: '#767BAA',
-    brand: '#2447D6',
-    brandDeep: '#17309A',
+    background: '#F5F0E6',
+    backgroundElement: '#FFFDF8',
+    backgroundSelected: '#EAE3D3',
+    border: '#E3DACA',
+    borderStrong: '#8C8577',
+    text: '#1C1E1A',
+    textSecondary: '#5B5E55',
+    textMuted: '#6F6A5E',
+    brand: '#3F6B4E',
+    brandDeep: '#2C4C37',
     onBrand: '#FFFFFF',
-    warm: '#F2A65E',
-    warmDeep: '#C77A2E',
-    onWarm: '#23264F',
-    success: '#1E8A4C',
-    successDeep: '#146636',
-    danger: '#C62828',
-    link: '#1F3FBF',
+    brandSoft: '#DCE6D8',
+    brandSoftBorder: '#C5D4C0',
+    brandSofter: '#E4EBDF',
+    track: '#CFC6B4',
+    missedBar: '#B9C9B4',
+    warm: '#D6A243',
+    warmDeep: '#A97A25',
+    onWarm: '#1C1E1A',
+    warmSoft: '#F6E9CC',
+    warmBorder: '#E2C27E',
+    danger: '#B3412E',
+    like: '#B3412E',
+    toast: '#1C1E1A',
+    onToast: '#F5F0E6',
+    celebrationBackground: '#3F6B4E',
+    celebrationText: '#F5F0E6',
+    celebrationTextSecondary: '#E3ECDF',
+    celebrationKicker: '#F5E3B8',
+    celebrationHalo: '#4E7D5D',
+    scrim: 'rgba(28,30,26,0.55)',
   },
   dark: {
-    text: '#F3F3FF',
-    textSecondary: '#B4B8E0',
-    background: '#12142E',
-    backgroundElement: '#1C1F42',
-    backgroundSelected: '#2A2E5E',
-    border: '#343972',
-    borderStrong: '#6F75B8',
-    brand: '#6F8CFF',
-    brandDeep: '#3F5BD0',
-    onBrand: '#0B0D26',
-    warm: '#F2A65E',
-    warmDeep: '#B8742F',
-    onWarm: '#23264F',
-    success: '#4CD08A',
-    successDeep: '#2E9E63',
-    danger: '#FF8A80',
-    link: '#8FA8FF',
+    background: '#151714',
+    backgroundElement: '#1E211D',
+    backgroundSelected: '#2A2F29',
+    border: '#2F342E',
+    borderStrong: '#6E7569',
+    text: '#F2EDE2',
+    textSecondary: '#B5B2A6',
+    textMuted: '#8E8B80',
+    brand: '#8FB894',
+    brandDeep: '#5F8A66',
+    onBrand: '#13170F',
+    brandSoft: '#26342A',
+    brandSoftBorder: '#33463A',
+    brandSofter: '#232E25',
+    track: '#3A4038',
+    missedBar: '#44574A',
+    warm: '#E0B25A',
+    warmDeep: '#A97A25',
+    onWarm: '#1C1E1A',
+    warmSoft: '#2E2A1E',
+    warmBorder: '#6B5A2E',
+    danger: '#F08C76',
+    like: '#F08C76',
+    toast: '#F2EDE2',
+    onToast: '#151714',
+    celebrationBackground: '#1F2B22',
+    celebrationText: '#F2EDE2',
+    celebrationTextSecondary: '#C9D6C6',
+    celebrationKicker: '#E0B25A',
+    celebrationHalo: '#2B3B2F',
+    scrim: 'rgba(0,0,0,0.6)',
   },
 };
 
-export const radii = { sm: 12, md: 16, lg: 24 } as const;
+export const radii = { sm: 12, md: 16, lg: 24, pill: 999 } as const;
 /** 3D button ledge height in `brandDeep`. */
 export const ledge = 4;
 export const borderWidth = 2;
+export const minTouchTarget = 44;
+
+export const spacing = { screenPhone: 20, screenDesktop: 44, card: 14 } as const;
+export const layout = { tabBarHeight: 76, railWidth: 248, railBreakpoint: 1024, desktopMaxWidth: 1112 } as const;
 
 export const motion = {
   fast: 120,
@@ -87,6 +134,8 @@ export const typography = {
   bodyStrong: { fontFamily: 'Nunito_700Bold', fontSize: 16, lineHeight: 24 },
   small: { fontFamily: 'Nunito_600SemiBold', fontSize: 14, lineHeight: 20 },
   smallStrong: { fontFamily: 'Nunito_700Bold', fontSize: 14, lineHeight: 20 },
+  /** 0.05em tracking at 12 px. */
+  caption: { fontFamily: 'Nunito_800ExtraBold', fontSize: 12, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' as const },
   number: {
     fontFamily: 'Nunito_700Bold',
     fontSize: 16,

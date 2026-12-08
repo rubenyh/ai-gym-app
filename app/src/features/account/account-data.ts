@@ -14,8 +14,19 @@ export type AccountSnapshot = {
     avatarPath: string | null;
     updatedAt: string;
   };
-  /** `revision` = server revision of the `account_settings` aggregate (absent in local reads). */
-  settings: { weightUnit: 'kg' | 'lb'; lengthUnit: 'cm' | 'ft_in'; timezone: string; updatedAt: string; revision?: number };
+  /**
+   * `revision` = server revision of the `account_settings` aggregate (absent in local reads). The chosen coach and
+   * pet live here, not in the profile: profiles are readable by other accounts, user_settings only by the owner.
+   */
+  settings: {
+    weightUnit: 'kg' | 'lb';
+    lengthUnit: 'cm' | 'ft_in';
+    timezone: string;
+    coachWho: number;
+    petWho: number;
+    updatedAt: string;
+    revision?: number;
+  };
   goals: { effectiveWeek: string; targetDays: number; timezone: string }[];
 };
 
@@ -43,6 +54,8 @@ export async function fetchRemoteAccount(userId: string): Promise<AccountSnapsho
       weightUnit: settings.data.weight_unit,
       lengthUnit: settings.data.length_unit,
       timezone: settings.data.timezone,
+      coachWho: settings.data.coach_who,
+      petWho: settings.data.pet_who,
       updatedAt: settings.data.updated_at,
       revision: settings.data.revision,
     },
@@ -93,7 +106,7 @@ export async function readCachedAccount(db: AccountDb): Promise<AccountSnapshot 
   const goals = await db.select().from(weeklyGoals).orderBy(weeklyGoals.effectiveWeek);
   return {
     profile: { id: p.id, handle: p.handle, displayName: p.displayName, visibility: p.visibility, avatarPath: p.avatarPath, updatedAt: p.updatedAt },
-    settings: { weightUnit: st.weightUnit, lengthUnit: st.lengthUnit, timezone: st.timezone, updatedAt: st.updatedAt },
+    settings: { weightUnit: st.weightUnit, lengthUnit: st.lengthUnit, timezone: st.timezone, coachWho: st.coachWho, petWho: st.petWho, updatedAt: st.updatedAt },
     goals,
   };
 }

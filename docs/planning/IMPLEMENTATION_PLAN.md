@@ -582,6 +582,102 @@ Not run or not verifiable: native builds (O-13 Windows path length; O-06 iOS nee
 
 ---
 
+## Cream and sage redesign (2026-12-07)
+
+Branch `feat/redesign-cream-sage` (based on `ui/identity-slice`); decision D-37. Milestone: M7 (polish). The design handoff lives outside the repository and is not committed. Phone screens first, then the desktop layouts (`useIsDesktop`, width >= `layout.railBreakpoint`). Not pushed, no PR.
+
+| Commit | Subject |
+| --- | --- |
+| `ab05a61` | feat(theme): apply cream and sage tokens |
+| `21995f6` | feat(ui): restyle base components with cream and sage tokens |
+| `ecd7e5b` | feat(account): store the chosen coach and pet in account settings |
+| `f539e14` | feat(characters): three coaches and three pets with static SVG art |
+| `baf4ef6` | feat(team): choose the coach and the pet |
+| `f988e45` | feat(nav): tab bar with icon pills and desktop rail with team card |
+| `8c0a7a4` | feat(home): cream and sage home with pet card, streak and today card |
+| `5fb077f` | feat(workouts): extend a running rest timer by 15 seconds |
+| `d2e0df5` | feat(ui): overflow menu, caption text and lighter secondary button label |
+| `a8bc6f5` | feat(workouts): cream and sage logger with rest banner and collapsed exercises |
+| `08e3be1` | feat(summary): cream and sage summary with month calendar, reward rows and overflow menu |
+| `8dac1d7` | feat(celebration): sage full-screen celebration with kicker, halo, progress dots and warm continue |
+| `119b9db` | feat(workouts): cream and sage train tab with week strip, routine cards and coach offer |
+| `091997d` | feat(workouts): cream and sage routine editor with set steppers, expandable targets and saved toast |
+| `f0e263b` | refactor(ui): shared toast with the celebrating pet |
+| `8ecbe92` | feat(community): history tab with my private sessions and following feed as session post cards |
+| `5ec4269` | feat(coach): chat interface with example replies that routes program requests to drafts |
+| `30e3aa4` | feat(coach): cream and sage coach chat and draft review with week, changes and approve and activate |
+| `bf76487` | feat(progress): cream and sage progress with pet stage, weekly consistency chart, best set trend and records |
+| `dc813fe` | feat(progress): desktop grid with 12 weeks of consistency and inline exercise chips |
+| `0b0de49` | feat(home): desktop layout with header action, this week card and recent activity |
+| `e96343f` | test(progress): desktop layouts for home and progress |
+| `cbd4549` | feat(workouts): desktop training tab with wide week strip and routine grid |
+| `fced964` | feat(community): desktop history with a privacy and find people aside |
+| `176498e` | feat(coach): desktop chat with the proposal reviewed and approved in a side panel |
+| `d362929` | feat(workouts): desktop logger with time, progress and rest in a side panel; themed stack headers |
+| `04c6321` | feat(workouts): desktop summary in two columns; celebration confetti centered on wide screens |
+| `1f11e92` | fix(home): streak tile keeps the unit word whole on a 390 pt phone |
+| `cea63a4` | chore(i18n): drop messages no screen uses anymore |
+| `539d565` | feat(i18n): localized stack titles and workout history list |
+| `d09fe09` | docs(plan): cream and sage redesign status, commits and checks; D-37 redesign defaults |
+| `8676e63` | fix(account): keep the chosen coach and pet private in user_settings |
+| `a9a0223` | docs(database): coach and pet choice lives in owner-only user_settings |
+| `69173ad` | fix(a11y): keep Home, summary, calendar and celebration readable at 200 % text |
+| `836ff81` | docs(coach): record the confirmed open coach chat and the pending chat endpoint |
+
+Checks at `539d565`, run in `app/` (repo at `C:/dev/gym`, outside OneDrive): `npm run typecheck` exit 0; `npm run lint` exit 0; `npx jest --forceExit` 40 suites passed, 1 skipped; 372 tests passed, 11 skipped.
+
+**Correction (closing round, 2026-12-07).** The first status of this section said the backend was untouched. That was wrong: `ecd7e5b` added the Supabase migration `20261206120000_profile_team_choice.sql`, edited pgTAP `11_account_settings_sync` and added `14_profile_team_choice`, added SQLite migration `0004_team_choice` (with its snapshot, journal and `migrations.js`), and changed the account and sync tests; none of the backend suites were run at that point. That first version also stored `coach_who`/`pet_who` in `public.profiles`, which any signed-in, non-blocked account can read (`profiles_select_unblocked`), even for private profiles. The branch was never pushed and the migration was never applied to a remote project, so `8676e63` rewrote the same migration file: the two columns live in owner-only `public.user_settings` (checks 0–2, no direct insert or update, still carried by the `account_settings` aggregate, keys optional for operations queued by older app versions), and SQLite 0004 adds them to `user_settings` instead of `account_profile`. pgTAP 14 now proves that account B cannot read A's choice with an approved follow of A's public profile, and neither can a pending requester or a blocked account; `migrations.test.ts` upgrades a 0003-era database with an inflight `account_settings` operation.
+
+Backend and sync checks after `8676e63` (local stack only; `supabase db reset --local`, then `bash scripts/supabase-ready.sh` ok):
+
+| Command | Result |
+| --- | --- |
+| `supabase test db` | Files=14, Tests=265, PASS |
+| `node --test supabase/tests/api/*.test.mjs` (local env exported) | 21 passed, 0 failed |
+| `supabase db lint --local --level warning` | No schema errors found |
+| `npm run test:integration` (in `app/`, local env exported) | 11 passed |
+| `supabase gen types typescript --local --schema public` | `database.types.ts` regenerated |
+| check-supabase-privacy (skill) | `user_settings` RLS is owner-only; only owner-scoped `aggregate_doc`/`apply_account_settings` read the team columns; no secrets or unlisted `EXPO_PUBLIC_*` in `app/` |
+| verify-sync-rewards (skill) | every checklist scenario maps to an existing test, except an explicit test that missing weeks never subtract XP and the total never drops below zero (true by construction: only positive reward events exist) |
+
+The API test "B sees A public identity but no private fields" asserts the exact `profiles` keys, so it would have failed on `ecd7e5b`.
+
+Final checks at `836ff81`, run in `app/`: `npm run typecheck` exit 0; `npm run lint` exit 0; `npm test -- --forceExit` 40 suites passed, 1 skipped; 377 tests passed, 11 skipped. The coach service tests (`pytest`) were not re-run: `services/coach-api` was not changed.
+
+Browser pass (Playwright MCP on `npx expo start --web --port 8081` with the local stack):
+
+- 390 px: each phone screen was checked in the browser as it was built; Progress in light and dark.
+- 1440 px: Home (light and dark), Train, History (light and dark), Coach with the draft in the side panel, logger (Enter completes a set, rest timer in the side panel, dark), summary in two columns, Progress grid.
+- Phone regression check of Home, Train and History after the desktop work.
+- The coach service was not running: draft review and approval were checked with mocked `**/v1/coach/drafts**` routes, including the stale-draft error.
+
+Closing-round browser pass (Playwright on `npx expo start --web --port 8082 --clear` with the local stack; screenshots kept locally in `.playwright-mcp/redesign/` with the `r2-` prefix, not committed):
+
+- 390 px dark: Home, team picker, Train, routine editor, catalog picker, start from routine, logger (with the rest banner), celebration (four steps), summary, Home after the workout, History and session detail, Progress, Coach, coach proposal, draft review.
+- English (`en-US`): Home → logger → celebration → summary.
+- 200 % text, simulated with a 195 × 422 window at device scale 4 (the layout width a 390 px phone has at 200 % text): Home, logger, summary, celebration. Home (pet chip, start button, coach tip), summary (greeting, tiles, calendar) and celebration (title and body under Continue) broke HANDOFF §7 and were fixed in `69173ad`, with regression tests; the logger was already fine. A 390 px dark pass after the fixes showed no layout change.
+- After `npm run db:generate`, a Metro server that was already running kept serving the old inlined SQL from `migrations.js` (sign-in failed with "no such column coach_who"); restarting with `npx expo start --clear` fixed it.
+
+Noted, not fixed (no §7 rule broken):
+
+- On a cold first load, the first sign-in once showed "Server unreachable"; Retry worked.
+- In dark mode the browser scrollbar stays light, and the celebration's scrollbar is white.
+- The tab is labelled "Comunidad" while its screen title is "Historial".
+- History shows "0 min" for a session the summary shows as "1 min".
+- The summary lists the session's +100 XP but not the weekly bonus earned in the same workout.
+- The routine editor shows "~1 min" for a routine with no exercises.
+- At 200 % text: the stack header title ends with an ellipsis, long words break mid-word, the month calendar scrolls sideways, and a confetti piece can overlap the kicker.
+- The dev-only "Abrir verificación nativa" link is visible on the web build.
+
+Pending:
+
+- Screens still in English: auth (sign in, sign up), catalog and exercise picker, achievements body, body weight, exercise detail, session detail, program editor; a free workout is named "Workout" in the Spanish UI.
+- Coach chat endpoint `POST /v1/coach/chat` (C-04 updated 2026-12-07; not built in this round). What connecting Gemini needs is listed in [AI_COACH.md](../architecture/AI_COACH.md#open-chat-pending-endpoint); until then the app shows labelled example replies.
+
+Not run or not verifiable: native Android/iOS builds (O-13, O-06), devices, VoiceOver/TalkBack, 200 % text on screens other than Home, logger, summary and celebration, the real coach service and Gemini.
+
+---
+
 ## First concrete step
 
 All milestones are code-complete. The next step is the device checkpoint above (needs O-13 or an EAS/Linux build),

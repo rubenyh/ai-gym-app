@@ -4,11 +4,9 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { rules } from '@/features/gamification/rules';
 import { createTranslator } from '@/i18n';
 
-import { RIVE_FILES } from './assets';
+import { COACH_ART, PET_ART, RIVE_FILES } from './assets';
 import { CoachCharacter, PetCharacter, petStageName } from './characters';
-import { CoachArt, coachPose } from './coach-art';
 import { clampPetStage, riveValues } from './contract';
-import { petBuild } from './pet-art';
 
 const mockUseRiveFile = jest.fn();
 const mockSetValue = jest.fn();
@@ -33,7 +31,7 @@ jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated'),
   useReducedMotion: jest.fn(() => false),
 }));
-jest.mock('./assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('./assets', () => ({ ...jest.requireActual('./assets'), RIVE_FILES: { coach: null, pet: null } }));
 
 const loaded = { riveFile: {}, isLoading: false, error: null };
 
@@ -54,11 +52,17 @@ describe('PetCharacter', () => {
     expect(mockUseRiveFile).not.toHaveBeenCalled();
   });
 
-  it('renders Rive and binds stage and mood when the file is registered', async () => {
+  it('names the chosen pet and its stage', async () => {
+    await render(<PetCharacter who={1} stage={4} />);
+    expect(screen.getByLabelText('Toby, stage 4: Champion')).toBeTruthy();
+  });
+
+  it('renders Rive and binds who, stage and mood when the file is registered', async () => {
     RIVE_FILES.pet = 1;
     mockUseRiveFile.mockReturnValue(loaded);
-    await render(<PetCharacter stage={2} />);
+    await render(<PetCharacter who={2} stage={2} />);
     expect(screen.getByTestId('pet-rive')).toBeTruthy();
+    expect(mockSetValue).toHaveBeenCalledWith('who', 2);
     expect(mockSetValue).toHaveBeenCalledWith('stage', 2);
     expect(mockSetValue).toHaveBeenCalledWith('mood', 0);
   });
@@ -140,73 +144,50 @@ describe('CoachCharacter', () => {
         <PetCharacter stage={1} />
       </>,
     );
-    expect(screen.getByLabelText('Coach')).toBe(screen.getByTestId('coach-static'));
-    expect(screen.getByTestId('pet-static').props.accessibilityLabel).not.toBe('Coach');
+    expect(screen.getByLabelText('Marco')).toBe(screen.getByTestId('coach-static'));
+    expect(screen.getByTestId('pet-static').props.accessibilityLabel).not.toBe('Marco');
   });
 
-  it('binds mood and talking through the view model', async () => {
+  it('binds who and mood through the view model', async () => {
     RIVE_FILES.coach = 1;
     mockUseRiveFile.mockReturnValue(loaded);
-    await render(<CoachCharacter mood="proud" talking />);
+    await render(<CoachCharacter who={2} mood="proud" />);
     expect(screen.getByTestId('coach-rive')).toBeTruthy();
+    expect(screen.getByLabelText('Don Toño')).toBeTruthy();
+    expect(mockSetValue).toHaveBeenCalledWith('who', 2);
     expect(mockSetValue).toHaveBeenCalledWith('mood', 3);
-    expect(mockSetValue).toHaveBeenCalledWith('talking', true);
-  });
-});
-
-describe('CoachArt SVG ids', () => {
-  // A duplicated id makes url(#…) resolve to the first match in the page (e.g. a hidden screen's copy).
-  it('gives each instance its own clipPath id and references it', async () => {
-    const { container } = await render(
-      <>
-        <CoachArt mood="idle" size={80} />
-        <CoachArt mood="celebrating" size={80} />
-      </>,
-    );
-    const ids = container.queryAll((n) => n.type === 'RNSVGClipPath').map((n) => n.props.name as string);
-    const refs = container.queryAll((n) => n.type === 'RNSVGPath' && n.props.clipPath !== undefined).map((n) => n.props.clipPath);
-    expect(ids).toHaveLength(2);
-    expect(new Set(ids).size).toBe(2);
-    expect(refs).toEqual(ids);
-    for (const id of ids) expect(id).toMatch(/^[A-Za-z][\w-]*$/);
   });
 });
 
 describe('riveValues', () => {
   it('maps the pet and clamps the stage to the configured stages', () => {
-    expect(riveValues({ kind: 'pet', stage: 9, mood: 'happy' })).toEqual({ numbers: { stage: 4, mood: 1 }, booleans: {} });
-    expect(riveValues({ kind: 'pet', stage: 0, mood: 'idle' }).numbers.stage).toBe(1);
+    expect(riveValues({ kind: 'pet', who: 1, stage: 9, mood: 'happy' })).toEqual({ numbers: { who: 1, stage: 4, mood: 1 }, booleans: {} });
+    expect(riveValues({ kind: 'pet', who: 0, stage: 0, mood: 'idle' }).numbers.stage).toBe(1);
     expect(clampPetStage(Number.NaN)).toBe(1);
     expect(clampPetStage(99)).toBe(rules.petStageLevels.length);
   });
 
-  it('maps the coach', () => {
-    expect(riveValues({ kind: 'coach', mood: 'proud', talking: true })).toEqual({
-      numbers: { mood: 3 },
-      booleans: { talking: true },
-    });
+  it('maps the coach and falls back to the first character for an unknown who', () => {
+    expect(riveValues({ kind: 'coach', who: 1, mood: 'proud' })).toEqual({ numbers: { who: 1, mood: 3 }, booleans: {} });
+    expect(riveValues({ kind: 'coach', who: 7, mood: 'idle' }).numbers.who).toBe(0);
   });
 });
 
 describe('stage names and art', () => {
   const stages = rules.petStageLevels.map((_, i) => i + 1);
 
-  it.each(['en', 'es'] as const)('names every configured stage in %s', (locale) => {
+  it.each(['en', 'es'] as const)('names every configured stage of every pet in %s', (locale) => {
     const t = createTranslator(locale);
-    const names = stages.map((s) => petStageName(s, t));
-    expect(names.every((n) => n.length > 0 && !n.startsWith('pet.'))).toBe(true);
-    expect(new Set(names).size).toBe(stages.length);
-    expect(petStageName(99, t)).toBe(names[names.length - 1]);
+    for (const who of [0, 1, 2]) {
+      const names = stages.map((s) => petStageName(who, s, t));
+      expect(names.every((n) => n.length > 0 && !n.startsWith('pet.'))).toBe(true);
+      expect(new Set(names).size).toBe(stages.length);
+      expect(petStageName(who, 99, t)).toBe(names[names.length - 1]);
+    }
   });
 
-  it('draws the pet bigger and stronger at each stage', () => {
-    const builds = stages.map(petBuild);
-    builds.slice(1).forEach((b, i) => expect(b.scale).toBeGreaterThan(builds[i].scale));
-    expect(builds[0].arms).toBe(false);
-    expect(builds[builds.length - 1]).toMatchObject({ arms: true, flex: true, belt: true });
-  });
-
-  it('gives the coach distinct idle, proud and celebrating poses', () => {
-    expect(new Set([coachPose('idle'), coachPose('proud'), coachPose('celebrating')]).size).toBe(3);
+  it('has static art for every coach pose and every pet stage and mood', () => {
+    expect(COACH_ART.map((poses) => poses.length)).toEqual([5, 5, 5]);
+    expect(PET_ART.map((byStage) => byStage.map((moods) => moods.length))).toEqual(Array(3).fill(Array(stages.length).fill(3)));
   });
 });

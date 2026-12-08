@@ -10,7 +10,7 @@ const userId = randomUUID();
 function seedAccount(sqlite: ReturnType<typeof openTestRepos>['sqlite'], tz = 'UTC') {
   sqlite.exec(`INSERT INTO account_profile (id, handle, display_name, visibility, avatar_path, updated_at, server_revision)
                VALUES ('${userId}', 'ana', 'Ana', 'public', NULL, '2026-11-01T00:00:00Z', 2);
-               INSERT INTO user_settings VALUES (1, 'kg', 'cm', '${tz}', '2026-11-01T00:00:00Z');
+               INSERT INTO user_settings (id, weight_unit, length_unit, timezone, updated_at) VALUES (1, 'kg', 'cm', '${tz}', '2026-11-01T00:00:00Z');
                INSERT INTO weekly_goals VALUES ('2026-11-02', 3, '${tz}');`);
 }
 

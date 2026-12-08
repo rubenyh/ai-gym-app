@@ -4,7 +4,9 @@ Implemented graph and request lifecycle as diagrams: [COACH_GRAPH.md](COACH_GRAP
 
 ## Product contract
 
-The coach is optional. Users can create and use routines without it. Interaction combines forms for stats and availability with a natural-language request such as “prioritize back” or “include more biceps.” No full chat or automatic weekly adjustment in this release. Every generated change is a draft and requires approval.
+The coach is optional. Users can create and use routines without it. Interaction combines forms for stats and availability with a natural-language request such as “prioritize back” or “include more biceps.” No automatic weekly adjustment in this release. Every generated change is a draft and requires approval.
+
+The coach screen is an open chat (user decision 2026-12-07, C-04 in [DECISIONS.md](../planning/DECISIONS.md)). A chat message that asks for a program or a change goes to the draft flow below; the reply is a proposal (draft) that becomes active only through "Aprobar y activar" (D-32). A chat reply never changes active plans, settings or history by itself.
 
 ## Inputs
 
@@ -42,6 +44,19 @@ Profile/plan context is loaded server-side or accepted as an explicitly versione
 A draft includes a title, weekly day assignments, routines, catalog exercise IDs, ordered target sets, reps, optional rest seconds, optional supported load targets, explanation and unresolved assumptions. Do not invent exact starting loads when history is absent. Age/height/weight alone do not establish lifting capacity; ask the user to select an appropriate load or use relevant recorded history.
 
 Approval may use a Supabase RPC and outbox operation, not an arbitrary unauthenticated write endpoint. Exactly-once application is established by an approval receipt and database transaction.
+
+## Open chat (pending endpoint)
+
+**Status: pending, not built.** The redesign round (D-37) ships the chat interface only. The coach service has no chat endpoint yet, so `exampleCoachChat` in `app/src/features/coach/chat.ts` answers free-form questions on the device with fixed replies that the UI labels as examples, and routes program requests to `POST /v1/coach/drafts`. Nothing below exists until it is implemented and tested.
+
+To connect Gemini to the chat:
+
+- Add `POST /v1/coach/chat` to `services/coach-api` (same Supabase bearer-token check and ownership as the draft endpoints). Its request and response shapes are not defined yet; define them with tests before the app depends on them.
+- Gemini is called only from the server with `GEMINI_API_KEY` and `GEMINI_MODEL` from the root `.env` (server-only, never `EXPO_PUBLIC_`, never under `app/`, never logged); the model choice, key and operator budget remain open (O-08).
+- Implement the app's `CoachChat` interface (`chat.ts`) against that endpoint with the user's Supabase access token, configured through the existing `EXPO_PUBLIC_COACH_API_URL`; keep the example replies only as an offline or failure fallback, still labelled.
+- Apply the existing usage caps (D-33: per-user hourly and operator daily) to chat calls as well as drafts.
+- Chat messages and replies are coach data: private to the owner, never in profiles, posts or logs; do not log raw message text or profile context.
+- A request for a program or a change must still produce a validated draft through the graph above; the chat cannot activate or edit plans directly.
 
 ## Reliability
 

@@ -14,6 +14,10 @@ const db = supabase as unknown as SupabaseClient;
 export const PHOTO_BUCKET = 'post-photos';
 export const PAGE_SIZE = 20;
 
+export const feedKey = ['community', 'feed'] as const;
+/** Under feedKey, so every place that invalidates the feed (publish, delete) also refreshes the "Mis sesiones" badges. */
+export const myPostsKey = [...feedKey, 'mine'] as const;
+
 export type Post = {
   id: string;
   authorId: string;
@@ -174,6 +178,16 @@ export async function findPostsForSession(sessionId: string): Promise<{ id: stri
     publishedAt: r.published_at,
     photoPath: r.photo_path,
   }));
+}
+
+/** Own live posts keyed by source session, for the "Mis sesiones" badges (one query; RLS hides deleted posts). */
+export async function getMyPostsBySession(userId: string): Promise<Map<string, { id: string; caption: string | null }>> {
+  const rows = check(await db.from('posts').select('id, source_session_id, caption').eq('author_id', userId)) as {
+    id: string;
+    source_session_id: string | null;
+    caption: string | null;
+  }[];
+  return new Map((rows ?? []).filter((r) => r.source_session_id).map((r) => [r.source_session_id as string, { id: r.id, caption: r.caption }]));
 }
 
 export async function publishPost(args: { postId: string; sessionId: string; caption: string | null; photoPath: string | null }) {

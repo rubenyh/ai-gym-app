@@ -27,6 +27,9 @@ export const userSettings = sqliteTable('user_settings', {
   lengthUnit: text('length_unit', { enum: ['cm', 'ft_in'] }).notNull(),
   timezone: text('timezone').notNull(),
   updatedAt: text('updated_at').notNull(),
+  /** Chosen coach and pet (0–2), part of the account_settings aggregate; private to the owner like the server row. */
+  coachWho: integer('coach_who').notNull().default(0),
+  petWho: integer('pet_who').notNull().default(0),
 });
 
 export const weeklyGoals = sqliteTable('weekly_goals', {

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, FormMessage } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 import { validateImage } from '@/services/image-validation';
 import { supabase } from '@/services/supabase/client';
 
@@ -30,6 +31,7 @@ export function AvatarPicker({
   onChanged: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
@@ -84,7 +86,7 @@ export function AvatarPicker({
       {avatarPath && url ? (
         <Image source={{ uri: url }} cachePolicy="memory" style={styles.avatar} accessibilityLabel="Your avatar" />
       ) : (
-        <View style={[styles.avatar, styles.placeholder]} accessibilityLabel="No avatar">
+        <View style={[styles.avatar, styles.placeholder, { borderColor: theme.borderStrong }]} accessibilityLabel="No avatar">
           <ThemedText type="small">No avatar</ThemedText>
         </View>
       )}
@@ -100,5 +102,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 16, alignItems: 'center' },
   flex: { flex: 1, gap: 8 },
   avatar: { width: 72, height: 72, borderRadius: 36 },
-  placeholder: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#8888' },
+  placeholder: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 });

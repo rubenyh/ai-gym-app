@@ -53,6 +53,12 @@ describe('XpBar', () => {
     expect(bar.props.accessibilityLabel).toBe('Level 2');
   });
 
+  it('shows the XP text once next to the title and reads both', async () => {
+    await render(<XpBar value={340} max={500} label="340 / 500 XP" title="Level 6" />);
+    expect(screen.getAllByText('340 / 500 XP')).toHaveLength(1);
+    expect(screen.getByRole('progressbar').props.accessibilityLabel).toBe('Level 6, 340 / 500 XP');
+  });
+
   it('clamps now to [0, max]', async () => {
     await render(<XpBar value={-5} max={300} label="Level 2" />);
     expect(screen.getByRole('progressbar').props.accessibilityValue.now).toBe(0);

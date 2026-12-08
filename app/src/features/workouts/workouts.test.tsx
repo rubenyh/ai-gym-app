@@ -5,17 +5,19 @@ import type { SessionDoc } from '@/domain/contracts';
 import type { Repositories, RestTimer } from '@/domain/repositories';
 import { GRAMS_PER_LB } from '@/domain/units';
 import { haptic } from '@/design/haptics';
+import { createTranslator } from '@/i18n';
 
 import { deletePost, findPostsForSession } from '@/features/community/api';
 import { router } from 'expo-router';
 
 import { ActiveSessionBar } from './active-session-bar';
-import { REPS_REQUIRED } from './common';
+import { REPS_REQUIRED, routineMinutes } from './common';
 import { readHistoryPages, SessionDetailScreen } from './history-screen';
 import { LoggerScreen } from './logger-screen';
+import { buildRoutine, exerciseMeta } from './routine-editor';
 import { COMPACT_SET_ROW_WIDTH, SetHeader, SetRow } from './set-row';
 import { SummaryScreen } from './summary-screen';
-import { WorkoutsHome } from './workouts-home';
+import { lastDone, WorkoutsHome } from './workouts-home';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 const T0 = Date.parse('2026-11-25T10:00:00.000Z');
@@ -69,6 +71,7 @@ const mockRepos = {
   sessions: {
     get: jest.fn(() => (mockState.session ? { ...mockState.session, serverRevision: null, pendingOps: 0, conflict: false } : null)),
     active: jest.fn(() => mockState.active),
+    history: jest.fn(() => []),
     restTimer: jest.fn(() => mockState.timer),
     previousResults: jest.fn(() => null),
     setCompleted: jest.fn(),
@@ -78,6 +81,8 @@ const mockRepos = {
     startFromRoutine: jest.fn(),
     startRestTimer: jest.fn(),
     clearRestTimer: jest.fn(),
+    extendRestTimer: jest.fn(),
+    removeSet: jest.fn(),
     delete: jest.fn(),
   },
   programs: { active: jest.fn(() => null), list: jest.fn(() => []) },
@@ -90,15 +95,30 @@ jest.mock('@/db/repositories-context', () => ({
   useLocalQuery: (read: (r: unknown) => unknown) => read(mockRepos),
 }));
 jest.mock('@/features/account/account-provider', () => ({
-  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit } } } }),
+  useAccount: () => ({ state: { kind: 'ready', account: { settings: { weightUnit: mockState.unit, timezone: 'UTC' }, profile: { displayName: '' } } } }),
 }));
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
+jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('@/features/community/api', () => ({ deletePost: jest.fn(), findPostsForSession: jest.fn() }));
 jest.mock('@/features/progress/summary-rewards', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
-  return { SummaryRewards: () => <View testID="summary-rewards" /> };
+  return {
+    // Renders the desktop slots it is given (lead, after, aside), like the real split layout.
+    SummaryRewards: ({ lead, after, aside }: { lead?: React.ReactNode; after?: React.ReactNode; aside?: React.ReactNode }) => (
+      <View testID="summary-rewards">
+        {lead}
+        {after}
+        {aside}
+      </View>
+    ),
+    SummaryCharacters: () => <View testID="summary-characters" />,
+  };
 });
 let mockLocale = 'en-US';
+let mockDesktop = false;
+jest.mock('@/hooks/use-desktop', () => ({ useIsDesktop: () => mockDesktop }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
@@ -133,13 +153,13 @@ describe('LoggerScreen', () => {
     jest.useFakeTimers({ now: T0 });
     mockState.timer = { sessionId: SESSION_ID, endsAt: new Date(T0 + 75_000).toISOString(), durationSeconds: 90 };
     const first = await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Rest 1:15')).toBeTruthy();
+    expect(screen.getByText('Rest · 1:15')).toBeTruthy();
     await first.unmount();
 
     // App was closed for 30 s: the countdown is recomputed from the wall clock, not resumed.
     jest.setSystemTime(T0 + 30_000);
     await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Rest 0:45')).toBeTruthy();
+    expect(screen.getByText('Rest · 0:45')).toBeTruthy();
 
     await act(async () => {
       jest.setSystemTime(T0 + 80_000);
@@ -193,9 +213,9 @@ describe('finishing the workout', () => {
     mockRepos.sessions.finish.mockImplementationOnce(() => {
       throw new Error('disk full');
     });
-    await fireEvent.press(screen.getByText('Finish workout'));
+    await fireEvent.press(screen.getByLabelText('Finish workout'));
     expect(haptic).not.toHaveBeenCalledWith('success');
-    await fireEvent.press(screen.getByText('Finish workout'));
+    await fireEvent.press(screen.getByLabelText('Finish workout'));
     expect(mockRepos.sessions.finish).toHaveBeenCalledTimes(2);
     const successes = (haptic as jest.Mock).mock.calls.filter(([kind]) => kind === 'success');
     expect(successes).toHaveLength(1);
@@ -225,7 +245,7 @@ describe('set completion', () => {
         set={set}
         index={0}
         unit="kg"
-        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }}
+        handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle }}
       />,
     );
     const check = screen.getByLabelText('Complete set 1');
@@ -239,7 +259,7 @@ describe('set completion', () => {
     const done = makeSession({ reps: 8, completed: true }).exercises[0].sets[0];
     const open = { ...done, completed: false };
     const onToggle = jest.fn();
-    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle };
     const view = await render(<SetRow set={open} index={0} unit="kg" handlers={handlers} />);
     await fireEvent.press(screen.getByLabelText('Complete set 1'));
     await view.rerender(<SetRow set={done} index={0} unit="kg" handlers={handlers} />);
@@ -258,7 +278,7 @@ describe('set completion', () => {
   it('completes the set on Enter in the reps field on web only', async () => {
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const onToggle = jest.fn();
-    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() };
+    const handlers = { onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle };
     const native = await render(<SetRow set={set} index={0} unit="kg" handlers={handlers} />);
     await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
     expect(onToggle).not.toHaveBeenCalled();
@@ -271,20 +291,17 @@ describe('set completion', () => {
     jest.restoreAllMocks();
   });
 
-  it('removes a set only after confirming, and not when cancelled', async () => {
+  it('removes a set from the exercise menu only after confirming', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const onRemove = jest.fn();
-    const set = makeSession().exercises[0].sets[0];
-    await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove }} />,
-    );
-    await fireEvent.press(screen.getByLabelText('Remove set 1'));
-    expect(onRemove).not.toHaveBeenCalled();
+    await render(<LoggerScreen sessionId={SESSION_ID} />);
+    await fireEvent.press(screen.getByLabelText(/^Options for /));
+    await fireEvent.press(screen.getByText('Remove set 1'));
+    expect(mockRepos.sessions.removeSet).not.toHaveBeenCalled();
     const buttons = alert.mock.calls[0][2]!;
     buttons.find((b) => b.style === 'cancel')!.onPress?.();
-    expect(onRemove).not.toHaveBeenCalled();
+    expect(mockRepos.sessions.removeSet).not.toHaveBeenCalled();
     buttons.find((b) => b.style === 'destructive')!.onPress?.();
-    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(mockRepos.sessions.removeSet).toHaveBeenCalledWith(SESSION_ID, '33333333-3333-4333-8333-333333333333');
     alert.mockRestore();
   });
 
@@ -292,7 +309,7 @@ describe('set completion', () => {
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const onToggle = jest.fn().mockReturnValueOnce(false);
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle }} />,
     );
     await fireEvent.press(screen.getByLabelText('Complete set 1'));
     expect(haptic).not.toHaveBeenCalled();
@@ -307,7 +324,7 @@ describe('set completion', () => {
     const onToggle = jest.fn();
     const onCommitReps = jest.fn();
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle, onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps, onCommitLoad: jest.fn(), onToggle }} />,
     );
     await fireEvent.changeText(screen.getByLabelText('Set 1 reps'), '9');
     await fireEvent(screen.getByLabelText('Set 1 reps'), 'submitEditing');
@@ -319,7 +336,7 @@ describe('set completion', () => {
   it('caps font scaling on the fixed-width columns', async () => {
     const set = makeSession().exercises[0].sets[0];
     await render(
-      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() }} />,
+      <SetRow set={set} index={0} unit="kg" handlers={{ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn() }} />,
     );
     expect(screen.getByLabelText('Set 1 reps').props.maxFontSizeMultiplier).toBe(1.4);
     expect(screen.getByLabelText('Set 1 Weight (kg)').props.maxFontSizeMultiplier).toBe(1.4);
@@ -335,21 +352,20 @@ describe('set completion', () => {
 });
 
 describe('SetRow at 200 % zoom (195 px)', () => {
-  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn(), onRemove: jest.fn() });
+  const handlers = () => ({ onCommitReps: jest.fn(), onCommitLoad: jest.fn(), onToggle: jest.fn() });
 
   it('keeps the one-line row at 390 px', async () => {
     const set = makeSession().exercises[0].sets[0];
-    await render(<SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />);
-    expect(screen.getByText('8 × 60 kg')).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexBasis).toBe(64);
+    await render(<SetRow set={set} index={0} unit="kg" previous="60 kg × 8" handlers={handlers()} />);
+    expect(screen.getByText('60 kg × 8')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByLabelText('Set 1 reps').props.style).flexGrow).toBe(1);
   });
 
-  // "Previous" is 54.7 px and "Anterior" 52.7 px in Nunito SemiBold 14 (measured on web); a narrower column broke
-  // the header mid-word ("Anterio" / "r") at 390 px.
+  // A narrower column broke the header mid-word ("Anterio" / "r") at 390 px.
   it.each([
-    ['en-US', 'Previous'],
-    ['es-MX', 'Anterior'],
-  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word) => {
+    ['en-US', 'Previous', 'Set'],
+    ['es-MX', 'Anterior', 'Serie'],
+  ])('fits the whole %s previous header on one line from 380 px up', async (locale, word, setWord) => {
     mockLocale = locale;
     setWidth(COMPACT_SET_ROW_WIDTH);
     await render(<SetHeader unit="kg" />);
@@ -357,12 +373,12 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     expect(header.props.numberOfLines).toBe(1);
     const previous = StyleSheet.flatten(header.props.style);
     expect(previous.minWidth).toBeGreaterThanOrEqual(58);
-    // Narrowest one-line row: window minus screen padding (2 × 24), card padding (2 × 16) and card border (2 × 2).
-    const row = COMPACT_SET_ROW_WIDTH - 48 - 32 - 4;
-    const index = StyleSheet.flatten(screen.getByText('#').props.style).width;
+    // Narrowest one-line row: window minus screen padding (2 × 16), card padding and border (2 × 14), row padding (2 × 6).
+    const row = COMPACT_SET_ROW_WIDTH - 32 - 28 - 12;
+    const index = StyleSheet.flatten(screen.getByText(setWord).props.style).width;
     const col = StyleSheet.flatten(screen.getByText('kg').props.style).minWidth;
-    const buttons = 44 + 4 + 44;
-    expect(index + previous.minWidth + 2 * col + buttons + 4 * 4).toBeLessThanOrEqual(row);
+    const check = 48;
+    expect(index + previous.minWidth + 2 * col + check + 4 * 8).toBeLessThanOrEqual(row);
   });
 
   it('wraps the controls, moves previous above them and drops the column header', async () => {
@@ -371,12 +387,12 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     await render(
       <>
         <SetHeader unit="kg" />
-        <SetRow set={set} index={0} unit="kg" previous="8 × 60 kg" handlers={handlers()} />
+        <SetRow set={set} index={0} unit="kg" previous="60 kg × 8" handlers={handlers()} />
       </>,
     );
     // The header's columns no longer line up with wrapped controls; each field has its own visible label.
-    expect(screen.queryByText('#')).toBeNull();
-    expect(screen.getByText('Previous: 8 × 60 kg')).toBeTruthy();
+    expect(screen.queryByText('Set')).toBeNull();
+    expect(screen.getByText('Previous: 60 kg × 8')).toBeTruthy();
     // Visible labels, hidden from assistive tech (the inputs carry the full accessible names).
     expect(screen.getByText('kg', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Reps', { includeHiddenElements: true })).toBeTruthy();
@@ -387,14 +403,14 @@ describe('SetRow at 200 % zoom (195 px)', () => {
     expect(StyleSheet.flatten(screen.getByLabelText('Set 1 Weight (kg)').props.style).width).toBeUndefined();
   });
 
-  it('keeps weight → reps → complete order and 44×44 targets', async () => {
+  it('keeps weight → reps → complete order and a 44×44 target', async () => {
     setWidth(195);
     const set = makeSession({ reps: 8 }).exercises[0].sets[0];
     const h = handlers();
     await render(<SetRow set={set} index={0} unit="kg" handlers={h} />);
-    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1|Remove set 1)/).map((n) => n.props.accessibilityLabel);
-    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1', 'Remove set 1']);
-    for (const name of ['Complete set 1', 'Remove set 1']) {
+    const labels = screen.getAllByLabelText(/^(Set 1 |Complete set 1)/).map((n) => n.props.accessibilityLabel);
+    expect(labels).toEqual(['Set 1 Weight (kg)', 'Set 1 reps', 'Complete set 1']);
+    for (const name of ['Complete set 1']) {
       const style = StyleSheet.flatten(screen.getByLabelText(name).props.style);
       expect(style.width).toBeGreaterThanOrEqual(44);
       expect(style.height).toBeGreaterThanOrEqual(44);
@@ -408,7 +424,8 @@ describe('LoggerScreen Spanish', () => {
   it('reads Terminar entrenamiento under es', async () => {
     mockLocale = 'es-MX';
     await render(<LoggerScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByLabelText('Terminar entrenamiento')).toBeTruthy();
+    expect(screen.getByText('Terminar')).toBeTruthy();
     expect(screen.getByLabelText('Completar serie 1')).toBeTruthy();
   });
 });
@@ -423,7 +440,7 @@ describe('LoggerScreen performance', () => {
     await act(async () => {
       jest.advanceTimersByTime(3000);
     });
-    expect(screen.getByText('Rest 0:57')).toBeTruthy();
+    expect(screen.getByText('Rest · 0:57')).toBeTruthy();
     // A committed set edit re-renders the logger with a new session snapshot.
     mockState.session = makeSession({ reps: 8 });
     await view.rerender(<LoggerScreen sessionId={SESSION_ID} />);
@@ -494,75 +511,77 @@ function finishedSession(name = 'Push day'): SessionDoc {
 }
 
 describe('SummaryScreen', () => {
-  it('lists completed exercises and sets in the user unit, skipping uncompleted sets, names wrapping in full', async () => {
-    const doc = finishedSession();
-    const exercise = doc.exercises[0];
-    exercise.exerciseName = 'Dumbbell Incline Alternating Hammer Curl With Supination';
-    exercise.sets.push({ ...exercise.sets[0], id: '44444444-4444-4444-8444-444444444444', position: 1, completed: false, completedAt: null, reps: 3 });
-    mockState.session = doc;
-    mockState.unit = 'lb';
-    await render(<SummaryScreen sessionId={SESSION_ID} />);
-    const name = screen.getByRole('header', { name: exercise.exerciseName });
-    expect(name.props.numberOfLines).toBeUndefined();
-    expect(screen.getByText(/^Set 1: 8 reps × \d+(\.\d+)? lb$/)).toBeTruthy();
-    expect(screen.queryByText(/^Set 2:/)).toBeNull();
-  });
-
-
-  it('reads header, stat tiles, rewards, then Done before the secondary actions', async () => {
+  it('reads characters, greeting, stat tiles, rewards, then Done; other actions sit in the menu', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByRole('header', { name: 'Push day' })).toBeTruthy();
-    expect(screen.getByText('Duration')).toBeTruthy();
-    expect(screen.getByText('45:00')).toBeTruthy();
-    expect(screen.getByText('Volume')).toBeTruthy();
-    expect(screen.getByText('Sets')).toBeTruthy();
-    expect(screen.getByText('1')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Completed exercises' })).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Bench press' })).toBeTruthy();
-    expect(screen.getByText('Set 1: 8 reps × 60 kg')).toBeTruthy();
+    expect(screen.getByTestId('summary-characters')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Great work!' })).toBeTruthy();
+    expect(screen.getByText(/^Push day · /)).toBeTruthy();
+    expect(screen.getByLabelText('Duration: 45 min')).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
     expect(screen.getByTestId('summary-rewards')).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Done',
-      'Save as routine',
-      'Edit workout',
-      'Publish to community',
-    ]);
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['More options', 'Done']);
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(router.navigate).toHaveBeenCalledWith('/');
   });
 
-  it('translates the per-set line under es-MX', async () => {
-    mockLocale = 'es-MX';
+  it('keeps the long volume unit on its own line', async () => {
     mockState.session = finishedSession();
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('Serie 1: 8 reps × 60 kg')).toBeTruthy();
-  });
-
-  it('shows the volume unit on its own line so it never breaks mid-word', async () => {
-    mockState.session = finishedSession();
-    await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByText('480')).toBeTruthy();
     expect(screen.getByText('kg·reps')).toBeTruthy();
+    expect(screen.getByLabelText(/480 kg·reps$/)).toBeTruthy();
   });
 
-  it('wraps a long Spanish title and labels every action in Spanish', async () => {
+  it('wraps a long Spanish title and saves it as a routine from the menu', async () => {
     mockLocale = 'es-MX';
     const name = 'Entrenamiento de pierna completo con sentadilla frontal y peso muerto rumano';
     mockState.session = finishedSession(name);
     await render(<SummaryScreen sessionId={SESSION_ID} />);
-    expect(screen.getByRole('header', { name }).props.numberOfLines).toBeUndefined();
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual([
-      'Listo',
-      'Guardar como rutina',
-      'Editar entrenamiento',
-      'Publicar en la comunidad',
-    ]);
+    expect(screen.getByText(new RegExp(`^${name} · `)).props.numberOfLines).toBeUndefined();
     expect(screen.getByText('Duración')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Ejercicios completados' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar como rutina' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Más opciones' }));
+    for (const item of ['Guardar como rutina', 'Editar entrenamiento', 'Ver en tu historial', 'Publicar en la comunidad']) expect(screen.getByText(item)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Guardar como rutina'));
     expect(mockRepos.routines.createFromSession).toHaveBeenCalledWith(SESSION_ID, name);
     expect(screen.getByText(`Rutina "${name}" guardada.`)).toBeTruthy();
+  });
+});
+
+// At 200 % text (195 px) the greeting was one letter wide and the tiles cut their values ("8.").
+describe('SummaryScreen at 200 % text', () => {
+  type Node = ReturnType<typeof screen.getByText> | null;
+  const style = (node: Node) => StyleSheet.flatten(node?.props.style) ?? {};
+  const up = (node: Node, test: (s: ReturnType<typeof style>) => boolean): Node => (node == null || test(style(node)) ? node : up(node.parent, test));
+
+  it('wraps the greeting under the characters and each tile onto its own line, one row each at 390 px', async () => {
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    const text = up(screen.getByTestId('summary-title'), (s) => (s.flexBasis as number) > 0);
+    expect(style(text?.parent ?? null).flexWrap).toBe('wrap');
+    expect(style(text).minWidth).toBe(0);
+
+    const tile = style(screen.getByLabelText('Duration: 45 min'));
+    const tiles = up(screen.getByLabelText('Duration: 45 min'), (s) => s.flexWrap === 'wrap');
+    const gap = style(tiles).gap as number;
+    const content = (window: number) => window - 2 * 20;
+    const threeInRow = 3 * (tile.flexBasis as number) + 2 * gap;
+    expect(threeInRow).toBeLessThanOrEqual(content(390));
+    expect((tile.flexBasis as number) * 2 + gap).toBeGreaterThan(content(195));
+  });
+});
+
+describe('SummaryScreen on desktop', () => {
+  afterEach(() => {
+    mockDesktop = false;
+  });
+
+  it('puts the tiles, exercises and Done inside the two-column rewards block, with no footer copy', async () => {
+    mockDesktop = true;
+    mockState.session = finishedSession();
+    await render(<SummaryScreen sessionId={SESSION_ID} />);
+    expect(screen.getAllByTestId('summary-done')).toHaveLength(1);
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    expect(screen.getByText('1 × 60 kg')).toBeTruthy();
   });
 });
 
@@ -598,6 +617,30 @@ describe('WorkoutsHome', () => {
   });
 });
 
+describe('WorkoutsHome routines', () => {
+  it("outlines today's program routine and starts it from its play button", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const weekday = ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+    const routine = { id: 'r1', name: 'Pierna A', archived: false, exercises: [], serverRevision: 1, pendingOps: 0, conflict: false };
+    jest.mocked(mockRepos.routines.list).mockReturnValue([routine] as never);
+    jest.mocked(mockRepos.programs.active).mockReturnValue({ id: 'p1', name: 'Fuerza', days: [{ weekday, routineId: 'r1' }], serverRevision: 1, pendingOps: 0, conflict: false } as never);
+    await render(<WorkoutsHome />);
+    expect(screen.getByText('Program: Fuerza')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('1 saved')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Pierna A' }));
+    expect(mockRepos.sessions.startFromRoutine).toHaveBeenCalledWith('r1');
+    jest.mocked(mockRepos.routines.list).mockReturnValue([]);
+    jest.mocked(mockRepos.programs.active).mockReturnValue(null);
+  });
+
+  it('says when a routine was last done in days, then weeks', () => {
+    expect(lastDone('2026-12-04', '2026-12-07', 'es')).toBe('hace 3 días');
+    expect(lastDone('2026-12-07', '2026-12-07', 'en')).toBe('today');
+    expect(lastDone('2026-11-16', '2026-12-07', 'en')).toBe('3 weeks ago');
+  });
+});
+
 describe('readHistoryPages', () => {
   it('follows the (completedAt, id) cursor across pages', () => {
     const all = Array.from({ length: 45 }, (_, i) => ({ id: String(i), completedAt: new Date(T0 - i * 60_000).toISOString() }));
@@ -610,5 +653,35 @@ describe('readHistoryPages', () => {
     expect(two.hasMore).toBe(false);
     expect(two.sessions.map((s) => s.id)).toEqual(all.map((s) => s.id));
     expect(history).toHaveBeenLastCalledWith({ limit: 30, before: { completedAt: all[29].completedAt, id: all[29].id } });
+  });
+});
+
+describe('routineMinutes', () => {
+  const ex = (sets: number, restSeconds: number | null) => ({ restSeconds, sets: Array.from({ length: sets }, () => ({})) });
+
+  it('adds about 45 s per set plus its rest, 90 s when unset', () => {
+    // 3 × (45 + 120) + 2 × (45 + 90) = 495 + 270 = 765 s ≈ 13 min
+    expect(routineMinutes({ exercises: [ex(3, 120), ex(2, null)] } as never)).toBe(13);
+    expect(routineMinutes({ exercises: [] })).toBe(1);
+  });
+});
+
+describe('routine editor', () => {
+  const es = createTranslator('es');
+  const draft = (reps: string[], rest: string) => ({ rest, sets: reps.map((r, i) => ({ id: String(i), reps: r, load: '' })) });
+
+  it('summarises targets as a reps range and the rest', () => {
+    expect(exerciseMeta(draft(['6', '8', '8'], '120'), es)).toBe('6–8 reps · descanso 2:00');
+    expect(exerciseMeta(draft(['12', '12'], ''), es)).toBe('12 reps');
+    expect(exerciseMeta(draft(['', ''], ''), es)).toBe('Sin objetivos');
+  });
+
+  it('returns errors in the account language', () => {
+    const base = { id: '22222222-2222-4222-8222-222222222222', archived: false, origin: 'manual' as const };
+    const squat = { id: '33333333-3333-4333-8333-333333333333', exerciseKey: 'squat', exerciseName: 'Squat (Barbell)', notes: '', loadMode: 'external' as const };
+    expect(buildRoutine(base, '  ', '', [], 'kg', es)).toBe('Escribe un nombre para la rutina.');
+    expect(buildRoutine(base, 'Pierna A', '', [{ ...squat, ...draft(['x'], '90') }], 'kg', es)).toBe(
+      'Squat (Barbell), serie 1: las reps objetivo deben ser un número entero.',
+    );
   });
 });

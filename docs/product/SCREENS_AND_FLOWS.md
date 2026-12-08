@@ -37,7 +37,7 @@ Sign in online → basic onboarding → Home. Email confirmation/reset/Google re
 
 ## Coach
 
-Complete necessary profile → choose create program or adjust existing → natural-language preferences → generate → inspect draft/reason → edit → approve. Cancel retains the existing program. Errors preserve the request and allow retry. A clarification returns a focused form question rather than opening full chat.
+Complete necessary profile → choose create program or adjust existing → natural-language preferences → generate → inspect draft/reason → edit → approve. Cancel retains the existing program. Errors preserve the request and allow retry. A clarification returns a focused form question. The coach screen itself is a chat (C-04, updated 2026-12-07): a request for a program or a change in the chat opens this same draft flow, and only "Aprobar y activar" makes a draft active; free-form chat answers come from `POST /v1/coach/chat`, which is pending (until then the app shows labelled example replies).
 
 ## Social
 

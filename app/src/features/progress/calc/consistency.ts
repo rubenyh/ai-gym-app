@@ -48,3 +48,18 @@ export function weeklyConsistency(sessions: readonly SessionDoc[], goals: readon
   }
   return out;
 }
+
+/**
+ * Adjacent achieved weeks ending now (newest-first input from `weeklyConsistency`). The current week counts once
+ * achieved; while it is still open it never breaks the streak (no guilt: missed days cost nothing).
+ */
+export function weekStreak(weeks: readonly WeekConsistency[]): number {
+  const [current, ...past] = weeks;
+  if (!current) return 0;
+  let n = current.achieved ? 1 : 0;
+  for (const w of past) {
+    if (!w.achieved) break;
+    n++;
+  }
+  return n;
+}

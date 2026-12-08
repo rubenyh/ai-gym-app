@@ -346,6 +346,16 @@ export function createSessionRepository(ctx: RepoCtx, catalog: CatalogRepository
       ctx.mutate((tx) => startTimer(tx, sessionId, seconds, now));
     },
 
+    extendRestTimer(seconds) {
+      parse(restSeconds, seconds, 'rest seconds');
+      ctx.mutate((tx) => {
+        const timer = tx.select().from(s.restTimer).get();
+        if (!timer) return;
+        const endsAt = new Date(Date.parse(timer.endsAt) + seconds * 1000).toISOString();
+        tx.update(s.restTimer).set({ endsAt, durationSeconds: timer.durationSeconds + seconds }).run();
+      });
+    },
+
     clearRestTimer() {
       ctx.mutate((tx) => tx.delete(s.restTimer).run());
     },

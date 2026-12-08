@@ -291,13 +291,13 @@ function faulty(rpc: SyncRpc): Faulty {
     // Cached account (as the account loader writes it); the first pull fills the server revision.
     d.sqlite.exec(`INSERT INTO account_profile (id, handle, display_name, visibility, avatar_path, updated_at)
                    VALUES ('${userIds[1]}', 'b', 'Bea', 'private', NULL, '2026-11-25T00:00:00Z');
-                   INSERT INTO user_settings VALUES (1, 'kg', 'cm', 'UTC', '2026-11-25T00:00:00Z');`);
+                   INSERT INTO user_settings (id, weight_unit, length_unit, timezone, updated_at) VALUES (1, 'kg', 'cm', 'UTC', '2026-11-25T00:00:00Z');`);
     await d.engine.syncNow();
     const rev = d.repos.accountSettings.get()!.serverRevision!;
     expect(rev).toBeGreaterThanOrEqual(1);
 
     d.rpc.offline = true;
-    d.repos.accountSettings.save({ displayName: 'Bea Offline', visibility: 'public', weightUnit: 'lb', lengthUnit: 'cm', timezone: 'UTC', targetDays: 5 });
+    d.repos.accountSettings.save({ displayName: 'Bea Offline', visibility: 'public', weightUnit: 'lb', lengthUnit: 'cm', timezone: 'UTC', targetDays: 5, coachWho: 1, petWho: 2 });
     await d.engine.syncNow();
     expect(d.repos.accountSettings.get()).toMatchObject({ visibility: 'public', pendingOps: 1, serverRevision: rev });
     expect(await serverRow('profiles', userIds[1])).toMatchObject({ visibility: 'private', display_name: 'Bea' });
@@ -305,6 +305,9 @@ function faulty(rpc: SyncRpc): Faulty {
     d.rpc.offline = false;
     await d.engine.syncNow();
     expect(await serverRow('profiles', userIds[1])).toMatchObject({ visibility: 'public', display_name: 'Bea Offline' });
+    // The chosen coach and pet live in owner-only user_settings, never in the shared profile row.
+    const { data: team } = await admin.from('user_settings').select('coach_who, pet_who, weight_unit').eq('owner_id', userIds[1]).single();
+    expect(team).toEqual({ coach_who: 1, pet_who: 2, weight_unit: 'lb' });
     const { data: goals } = await admin.from('weekly_goals').select('effective_week, target_days').eq('owner_id', userIds[1]).order('effective_week');
     expect(goals!.map((g) => g.target_days)).toEqual([3, 5]);
     expect(goals![1].effective_week > goals![0].effective_week).toBe(true);

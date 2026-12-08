@@ -7,8 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** Accent text colors with >= 4.5:1 contrast on background and backgroundElement in each scheme (NFR-06). */
 export const AccentColors = {
-  light: { link: palette.light.link, error: palette.light.danger },
-  dark: { link: palette.dark.link, error: palette.dark.danger },
+  light: { link: palette.light.brand, error: palette.light.danger },
+  dark: { link: palette.dark.brand, error: palette.dark.danger },
 } as const;
 
 export function useAccentColors() {
@@ -16,7 +16,7 @@ export function useAccentColors() {
 }
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'heading' | 'number' | 'link' | 'linkPrimary' | 'code';
+  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'heading' | 'number' | 'caption' | 'link' | 'linkPrimary' | 'code';
   themeColor?: ThemeColor;
 };
 
@@ -36,6 +36,7 @@ const styles = StyleSheet.create({
   subtitle: typography.title,
   heading: typography.heading,
   number: typography.number,
+  caption: typography.caption,
   link: { ...typography.smallStrong, lineHeight: 30 },
   linkPrimary: { ...typography.smallStrong, lineHeight: 30 },
   code: {

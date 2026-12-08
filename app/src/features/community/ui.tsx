@@ -10,14 +10,15 @@ import type { PostSnapshot } from '@/domain/contracts';
 import { formatWeight, type WeightUnit } from '@/domain/units';
 import { friendlyError } from '@/features/account/errors';
 import { useAccount } from '@/features/account/account-provider';
+import { useT } from '@/i18n';
 
 import { signedPhotoUrl, UnavailableError } from './api';
 
 /** Signed-in user id and display unit; community routes only mount when the account is ready. */
-export function useMe(): { userId: string; unit: WeightUnit } {
+export function useMe(): { userId: string; unit: WeightUnit; displayName: string } {
   const { state } = useAccount();
-  if (state.kind !== 'ready') return { userId: '', unit: 'kg' };
-  return { userId: state.userId, unit: state.account.settings.weightUnit };
+  if (state.kind !== 'ready') return { userId: '', unit: 'kg', displayName: '' };
+  return { userId: state.userId, unit: state.account.settings.weightUnit, displayName: state.account.profile.displayName };
 }
 
 /** Loading / offline / unavailable / error states (NFR-09). Returns null when there is nothing to show. */
@@ -30,20 +31,22 @@ export function QueryState({
   error: unknown;
   onRetry: () => void;
 }) {
+  const t = useT();
   const net = useNetInfo();
-  if (error instanceof UnavailableError) return <Message text="This content is unavailable. It may have been deleted or made private." />;
+  if (error instanceof UnavailableError) return <Message text={t('community.unavailable')} />;
   // Checked before loading: offline queries pause, so a spinner would never end.
-  if (net.isConnected === false) return <Message text="You are offline. Social features need a connection." onRetry={onRetry} />;
-  if (loading) return <ActivityIndicator accessibilityLabel="Loading" style={styles.pad} />;
+  if (net.isConnected === false) return <Message text={t('community.offline')} onRetry={onRetry} />;
+  if (loading) return <ActivityIndicator accessibilityLabel={t('community.loading')} style={styles.pad} />;
   if (error) return <Message text={friendlyError(error)} onRetry={onRetry} />;
   return null;
 }
 
 export function Message({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const t = useT();
   return (
     <View style={styles.message} accessibilityLiveRegion="polite">
       <ThemedText type="small">{text}</ThemedText>
-      {onRetry ? <Button label="Retry" variant="secondary" onPress={onRetry} /> : null}
+      {onRetry ? <Button label={t('community.retry')} variant="secondary" onPress={onRetry} /> : null}
     </View>
   );
 }

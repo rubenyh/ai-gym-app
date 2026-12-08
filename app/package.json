@@ -79,7 +79,8 @@
     ],
     "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
-      ".riv$": "<rootDir>/jest.file-stub.js"
+      ".riv$": "<rootDir>/jest.file-stub.js",
+      "\\.svg$": "<rootDir>/jest.file-stub.js"
     }
   }
 }

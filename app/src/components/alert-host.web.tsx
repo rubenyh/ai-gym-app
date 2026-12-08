@@ -5,6 +5,7 @@ import { Button } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /*
  * react-native-web implements Alert.alert as a no-op, which silently dropped every confirmation and error
@@ -23,6 +24,7 @@ Alert.alert = (title, message, buttons) => {
 
 export function AlertHost() {
   const [current, setCurrent] = useState<Request | null>(null);
+  const theme = useTheme();
 
   useEffect(() => {
     notify = () => setCurrent((shown) => shown ?? queue.shift() ?? null);
@@ -40,7 +42,7 @@ export function AlertHost() {
   const cancel = current.buttons.find((b) => b.style === 'cancel');
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => choose(cancel)}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
         <ThemedView
           type="backgroundElement"
           style={styles.dialog}
@@ -68,7 +70,7 @@ export function AlertHost() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0008', padding: Spacing.three },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   dialog: { width: '100%', maxWidth: 420, borderRadius: 16, padding: Spacing.three, gap: Spacing.two },
   buttons: { gap: Spacing.two, marginTop: Spacing.two },
 });

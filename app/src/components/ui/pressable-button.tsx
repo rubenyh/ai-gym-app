@@ -11,7 +11,8 @@ import { useTheme } from '@/hooks/use-theme';
 export type PressableButtonProps = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  /** `warm` is for celebrations only (tokens.json `color.usage.warm`). */
+  variant?: 'primary' | 'secondary' | 'warm' | 'ghost';
   size?: 'md' | 'lg';
   icon?: ReactNode;
   busy?: boolean;
@@ -58,16 +59,17 @@ export function PressableButton({
   const { animatedStyle, onPressIn, onPressOut } = usePressSink();
   const { focusVisible, onFocus, onBlur } = useFocusVisible();
   const inactive = busy || disabled;
-  const minHeight = size === 'lg' ? 56 : 48;
+  const minHeight = size === 'lg' ? 56 : 50;
   const ghost = variant === 'ghost';
   const primary = variant === 'primary';
-  const faceColor = primary ? theme.brand : ghost ? 'transparent' : theme.backgroundElement;
-  const ledgeColor = primary ? theme.brandDeep : theme.border;
-  const textColor = primary ? theme.onBrand : ghost ? theme.link : theme.text;
+  const warm = variant === 'warm';
+  const faceColor = primary ? theme.brand : warm ? theme.warm : ghost ? 'transparent' : theme.backgroundElement;
+  const ledgeColor = primary ? theme.brandDeep : warm ? theme.warmDeep : theme.border;
+  const textColor = primary ? theme.onBrand : warm ? theme.onWarm : ghost ? theme.brand : theme.text;
 
   const handlePress = () => {
     if (inactive) return;
-    if (primary) haptic('light');
+    if (primary || warm) haptic('light');
     onPress();
   };
 
@@ -109,7 +111,7 @@ export function PressableButton({
         ]}>
         {busy ? <ActivityIndicator color={textColor} /> : icon}
         {busy ? null : (
-          <ThemedText type="smallBold" style={[styles.label, { color: textColor }]}>
+          <ThemedText style={[styles.label, variant === 'secondary' && styles.secondaryLabel, { color: textColor }]}>
             {label}
           </ThemedText>
         )}
@@ -121,6 +123,8 @@ export function PressableButton({
 const styles = StyleSheet.create({
   root: { alignSelf: 'stretch', overflow: 'visible' },
   ledge: { position: 'absolute', top: ledge, bottom: 0, left: 0, right: 0 },
-  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
-  label: { textAlign: 'center', flexShrink: 1 },
+  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+  // minWidth 0: a word wider than the button (200 % text) wraps inside it instead of being clipped at both edges.
+  label: { fontFamily: 'Nunito_900Black', fontSize: 17, lineHeight: 22, textAlign: 'center', flexShrink: 1, minWidth: 0 },
+  secondaryLabel: { fontFamily: 'Nunito_800ExtraBold', fontSize: 15, lineHeight: 20 },
 });

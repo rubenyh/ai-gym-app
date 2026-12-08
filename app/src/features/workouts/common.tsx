@@ -100,3 +100,9 @@ export function sessionStats(doc: SessionDoc) {
 
 /** ISO weekday 1 = Monday … 7 = Sunday (programDoc.days). */
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/** shortcut: ~45 s per set plus its rest (90 s when unset); replace with logged durations once there is history. */
+export function routineMinutes(routine: { exercises: readonly { sets: readonly unknown[]; restSeconds: number | null }[] }): number {
+  const seconds = routine.exercises.reduce((sum, e) => sum + e.sets.length * (45 + (e.restSeconds ?? 90)), 0);
+  return Math.max(1, Math.round(seconds / 60));
+}

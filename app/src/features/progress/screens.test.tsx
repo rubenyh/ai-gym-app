@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import type { RewardSummary, SessionDoc } from '@/domain/contracts';
@@ -7,7 +8,7 @@ import { sessionFixture } from '@/domain/fixtures';
 import { BodyWeightScreen } from './body-weight-screen';
 import { HomeScreen } from './home-screen';
 import { ProgressScreen } from './progress-screen';
-import { SummaryRewards } from './summary-rewards';
+import { SummaryCharacters, SummaryRewards } from './summary-rewards';
 import { ALL_HISTORY, useProgressData } from './use-progress-data';
 
 let mockSummary: RewardSummary | null = null;
@@ -19,6 +20,8 @@ let mockFocused = true;
 let mockProgram: unknown = null;
 let mockRoutine: unknown = null;
 let mockLocale = 'en-US';
+let mockDesktop = false;
+jest.mock('@/hooks/use-desktop', () => ({ useIsDesktop: () => mockDesktop }));
 const mockHistory = jest.fn((_opts?: { limit?: number }) => mockSessions.map((s) => ({ ...s, serverRevision: null, pendingOps: 1, conflict: false })));
 const mockRepos = {
   sessions: { history: mockHistory, active: () => null, startEmpty: mockStartEmpty },
@@ -33,6 +36,7 @@ const mockRepos = {
   },
 };
 // Same contract as the real hook: re-read on every committed write (subscribe) or dep change.
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('@/db/repositories-context', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect, useMemo, useState } = require('react');
@@ -77,7 +81,7 @@ jest.mock('@/features/account/account-provider', () => ({ useAccount: () => mock
 const mockStart = jest.fn();
 jest.mock('@/features/workouts/start-session', () => ({ useStartSession: () => mockStart, openLogger: jest.fn() }));
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
-jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -99,6 +103,7 @@ describe('progress screens', () => {
     mockProgram = null;
     mockRoutine = null;
     mockLocale = 'en-US';
+    mockDesktop = false;
     jest.clearAllMocks();
     jest.mocked(useReducedMotion).mockReturnValue(false);
   });
@@ -157,7 +162,7 @@ describe('progress screens', () => {
 
   it('fires the summary pet celebrate trigger once after mount, and still renders the static art', async () => {
     mockPetSignals.length = 0;
-    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    await render(<SummaryCharacters />);
     expect(mockPetSignals).toContain(1);
     expect(mockPetSignals.filter((n) => n > 1)).toHaveLength(0);
     expect(screen.getByTestId('pet-static')).toBeTruthy();
@@ -174,7 +179,7 @@ describe('progress screens', () => {
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
     const prs = screen.getAllByTestId('summary-pr');
     expect(prs.length).toBeGreaterThan(0);
-    expect(prs.map((p) => [p.props.children].flat().join('')).join(' ')).toContain('Pending sync');
+    expect(prs.map((p) => p.props.accessibilityLabel).join(' ')).toContain('confirming…');
   });
 
   it('Home shows provisional XP labelled pending and starts an empty workout', async () => {
@@ -187,8 +192,8 @@ describe('progress screens', () => {
 
   it('Home exposes the level, the coach and a start button in English', async () => {
     await render(<HomeScreen />);
-    expect(screen.getByTestId('level').props.children).toMatch(/Level \d+/);
-    expect(screen.getByLabelText('Coach')).toBeTruthy();
+    expect(screen.getByText(/^Level \d+$/)).toBeTruthy();
+    expect(screen.getByLabelText('Marco')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start empty workout' })).toBeTruthy();
     expect(screen.getByTestId('week-goal')).toBeTruthy();
   });
@@ -196,12 +201,58 @@ describe('progress screens', () => {
   it('Home renders a long planned routine name in full and offers to start it', async () => {
     const longName = 'Upper body hypertrophy block with extra lateral raises and cable work';
     mockProgram = { name: 'Plan', days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, routineId: 'r1' })) };
-    mockRoutine = { id: 'r1', name: longName, archived: false };
+    mockRoutine = { id: 'r1', name: longName, archived: false, exercises: [] };
     await render(<HomeScreen />);
     expect(screen.getAllByText(longName).length).toBeGreaterThan(0);
     for (const node of screen.getAllByText(longName)) expect(node.props.numberOfLines).toBeUndefined();
     await fireEvent.press(screen.getByTestId('start-planned'));
     expect(mockStart).toHaveBeenCalledWith('r1');
+  });
+
+  it('Home on desktop moves the main action to the header and lists recent activity', async () => {
+    mockDesktop = true;
+    mockProgram = { name: 'Plan', days: Array.from({ length: 7 }, (_, i) => ({ weekday: i + 1, routineId: 'r1' })) };
+    mockRoutine = {
+      id: 'r1',
+      name: 'Leg day',
+      archived: false,
+      exercises: [{ id: 'e1', exerciseName: 'Squat (Barbell)', restSeconds: 120, sets: [{ targetReps: 6 }, { targetReps: 8 }, { targetReps: 8 }] }],
+    };
+    await render(<HomeScreen />);
+    expect(screen.getAllByTestId('start-planned')).toHaveLength(1);
+    expect(screen.queryByLabelText('Profile & settings')).toBeNull();
+    expect(screen.getByText('3 × 6–8')).toBeTruthy();
+    expect(screen.getByText('Recent activity')).toBeTruthy();
+    expect(screen.getByText(sessionFixture.name)).toBeTruthy();
+    expect(screen.getByLabelText(/days? trained this week$/)).toBeTruthy();
+  });
+
+  it('Progress on desktop shows 12 weeks of consistency', async () => {
+    mockDesktop = true;
+    await render(<ProgressScreen />);
+    expect(screen.getByText('Consistency · last 12 weeks')).toBeTruthy();
+  });
+
+  // At 200 % text (195 px) the pet chip cut "Change" and the coach tip ran off screen.
+  it('Home lets the pet chip shrink and wraps the coach tip under Marco at 200 % text', async () => {
+    await render(<HomeScreen />);
+    const style = (node: { props: { style?: unknown } } | null) => StyleSheet.flatten(node?.props.style as never) ?? {};
+    const chip = screen.getByRole('link', { name: /change your team$/ });
+    expect(style(chip)).toMatchObject({ flexShrink: 1, maxWidth: '100%' });
+    const tip = screen.getByTestId('coach-tip');
+    expect(style(tip)).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    expect(style(tip.parent).flexWrap).toBe('wrap');
+  });
+
+  // At 200 % text the day numbers overlapped; the grid keeps a minimum cell width and scrolls sideways instead.
+  it('SummaryRewards keeps calendar days a minimum width inside a horizontal scroll', async () => {
+    await render(<SummaryRewards sessionId={sessionFixture.id} />);
+    type Node = ReturnType<typeof screen.getByLabelText> | null;
+    const grid = screen.getByLabelText(/ calendar\. /);
+    const scroll = (node: Node): Node => (node == null || String(node.type) === 'RCTScrollView' ? node : scroll(node.parent));
+    expect(scroll(grid)?.props.horizontal).toBe(true);
+    const day = grid.children[0] as unknown as { children: { props: { style?: unknown } }[] };
+    expect(StyleSheet.flatten(day.children[0].props.style as never)).toMatchObject({ minWidth: 28 });
   });
 
   it('Home speaks Spanish for es-MX devices', async () => {
@@ -214,10 +265,16 @@ describe('progress screens', () => {
 
   it('SummaryRewards shows the final +100 XP with the pending label under reduced motion', async () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
-    await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).toBe('+100 XP · Pending sync');
-    expect(screen.getByLabelText(/^Pet, stage/)).toBeTruthy();
-    expect(screen.getByLabelText('Coach')).toBeTruthy();
+    await render(
+      <>
+        <SummaryCharacters />
+        <SummaryRewards sessionId={sessionFixture.id} />
+      </>,
+    );
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirming…');
+    expect(screen.getByText('+100 XP')).toBeTruthy();
+    expect(screen.getByLabelText(/^Roco, stage/)).toBeTruthy();
+    expect(screen.getByLabelText('Marco')).toBeTruthy();
   });
 
   it('SummaryRewards counts the XP up to its final value, labelled in Spanish', async () => {
@@ -225,12 +282,12 @@ describe('progress screens', () => {
     try {
       mockLocale = 'es-MX';
       await render(<SummaryRewards sessionId={sessionFixture.id} />);
-      const label = 'Pendiente de sincronizar';
-      expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe(`+100 XP · ${label}`);
+      expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirmando…');
       await act(async () => {
         jest.advanceTimersByTime(2000);
       });
-      expect(screen.getByTestId('summary-xp').props.children.join('')).toBe(`+100 XP · ${label}`);
+      expect(screen.getByText('+100 XP')).toBeTruthy();
+      expect(screen.getByText('confirmando…')).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
@@ -238,7 +295,7 @@ describe('progress screens', () => {
 
   it('SummaryRewards clears the pending label once the server awarded the session', async () => {
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).toContain('Pending sync');
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toContain('confirming…');
     mockSummary = {
       ruleVersion: 1,
       totalXp: 100,
@@ -251,13 +308,30 @@ describe('progress screens', () => {
       awardedSessionIds: [sessionFixture.id],
     };
     await render(<SummaryRewards sessionId={sessionFixture.id} />);
-    expect(screen.getByTestId('summary-xp').props.children.join('')).not.toContain('Pending');
+    expect(screen.getByTestId('summary-xp').props.accessibilityLabel).toBe('+100 XP · confirmed');
   });
 
-  it('Progress renders history, records and volume with a unit label', async () => {
+  it('Progress renders the pet stage, consistency, best set, records, volume and history links', async () => {
     await render(<ProgressScreen />);
     expect(screen.getByText('Progress')).toBeTruthy();
+    expect(screen.getByLabelText(/^Path to the .+ stage$/)).toBeTruthy();
+    expect(screen.getByText('Consistency · last 8 weeks')).toBeTruthy();
+    expect(screen.getByLabelText(/^Days trained per week: /)).toBeTruthy();
+    expect(screen.getByText('Barbell Bench Press · best set')).toBeTruthy();
+    expect(screen.getByLabelText('Barbell Bench Press best set per session: 60 kg')).toBeTruthy();
+    expect(screen.getByText('Log this exercise at least twice to see a trend.')).toBeTruthy();
+    expect(screen.getByText('60 kg × 8')).toBeTruthy();
     expect(screen.getAllByText(/kg·reps/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Body weight, No entries · Private')).toBeTruthy();
+    expect(screen.getByLabelText('Workout history, 1 workout')).toBeTruthy();
+  });
+
+  it('Progress renders in Spanish', async () => {
+    mockLocale = 'es-MX';
+    await render(<ProgressScreen />);
+    expect(screen.getByText('Progreso')).toBeTruthy();
+    expect(screen.getByText('Récords personales')).toBeTruthy();
+    expect(screen.getByText('Barbell Bench Press · mejor serie')).toBeTruthy();
   });
 
   it('Body weight rejects out-of-range input and saves grams', async () => {

@@ -20,8 +20,8 @@ import {
   updatePostSnapshot,
   type Comment,
   type PageCursor,
+  feedKey,
 } from './api';
-import { feedKey } from './feed-screen';
 import { routineFromSnapshot } from './snapshot';
 import { PostPhoto, QueryState, SnapshotView, useMe } from './ui';
 

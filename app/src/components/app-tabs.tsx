@@ -15,8 +15,9 @@ export default function AppTabs() {
       <NativeTabs
         backgroundColor={theme.backgroundElement}
         tintColor={theme.brand}
-        indicatorColor={theme.backgroundSelected}
-        labelStyle={{ selected: { color: theme.brand } }}>
+        indicatorColor={theme.brandSoft}
+        iconColor={{ default: theme.textSecondary, selected: theme.brand }}
+        labelStyle={{ default: { color: theme.textSecondary }, selected: { color: theme.brand } }}>
         {TABS.map((tab) => (
           <NativeTabs.Trigger key={tab.name} name={tab.name}>
             <NativeTabs.Trigger.Label>{t(tab.labelKey)}</NativeTabs.Trigger.Label>

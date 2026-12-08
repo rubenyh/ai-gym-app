@@ -164,6 +164,16 @@ describe('sessions (SESSION-01..04)', () => {
     expect(again.repos.outbox.hasUnsynced()).toBe(true);
   });
 
+  it('+15 s moves the rest deadline and the duration together', () => {
+    const { repos } = openTestRepos();
+    const s = repos.sessions.startEmpty('Legs');
+    repos.sessions.extendRestTimer(15); // no timer: nothing happens
+    expect(repos.sessions.restTimer()).toBeNull();
+    repos.sessions.startRestTimer(s.id, 90, new Date('2026-11-25T10:00:00.000Z'));
+    repos.sessions.extendRestTimer(15);
+    expect(repos.sessions.restTimer()).toEqual({ sessionId: s.id, endsAt: '2026-11-25T10:01:45.000Z', durationSeconds: 105 });
+  });
+
   it('every mutation queues an outbox op for its aggregate', () => {
     const { repos, sqlite } = openTestRepos();
     const r = repos.routines.save(routine());

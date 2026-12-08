@@ -7,12 +7,13 @@ import { useCountUp } from '@/design/use-count-up';
 import { CelebrationOverlay } from './celebration-overlay';
 import type { Celebration } from './celebrations';
 
-const mockQueue: { current: Celebration | null; dismiss: jest.Mock } = { current: null, dismiss: jest.fn() };
+const mockQueue: { current: Celebration | null; dismiss: jest.Mock; step: number; total: number } = { current: null, dismiss: jest.fn(), step: 1, total: 1 };
 let mockLocale = 'en-US';
+jest.mock('@/features/account/team', () => ({ useTeam: () => ({ coach: 0, pet: 0 }) }));
 jest.mock('./use-celebrations', () => ({ useCelebrationQueue: () => mockQueue }));
 jest.mock('expo-localization', () => ({ useLocales: () => [{ languageTag: mockLocale }] }));
 jest.mock('@/components/characters/rive-character', () => ({ RiveCharacter: () => null }));
-jest.mock('@/components/characters/assets', () => ({ RIVE_FILES: { coach: null, pet: null } }));
+jest.mock('@/components/characters/assets', () => ({ ...jest.requireActual('@/components/characters/assets'), RIVE_FILES: { coach: null, pet: null } }));
 jest.mock('@/design/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
@@ -23,6 +24,8 @@ jest.mock('react-native-reanimated', () => ({
 beforeEach(() => {
   mockQueue.current = null;
   mockQueue.dismiss = jest.fn();
+  mockQueue.step = 1;
+  mockQueue.total = 1;
   mockLocale = 'en-US';
   jest.mocked(useReducedMotion).mockReturnValue(false);
 });
@@ -55,6 +58,20 @@ describe('CelebrationOverlay', () => {
     expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
+  it('shows kicker, next-stage line and progress dots, and keeps Continue disabled for the lockout', async () => {
+    mockQueue.current = { kind: 'level', level: 3, key: 'level:3' };
+    mockQueue.step = 1;
+    mockQueue.total = 3;
+    await render(<CelebrationOverlay />);
+    expect(screen.getByText('Level up')).toBeTruthy();
+    expect(screen.getByText('Level 3!')).toBeTruthy();
+    expect(screen.getByText('Roco becomes Stone at level 5.')).toBeTruthy();
+    expect(screen.getByLabelText('Celebration 1 of 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
+    await pastLockout();
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
   it('Escape on web / Android back (onRequestClose) dismisses once too', async () => {
     mockQueue.current = { kind: 'week', weekStart: '2026-11-23', key: 'week:2026-11-23' };
     await render(<CelebrationOverlay />);
@@ -82,7 +99,7 @@ describe('CelebrationOverlay', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     mockQueue.current = { kind: 'pet', stage: 2, key: 'pet:2' };
     await view.rerender(<CelebrationOverlay />);
-    expect(screen.getByText('Rookie grew!')).toBeTruthy();
+    expect(screen.getByText('Roco is now Stone!')).toBeTruthy();
     expect(screen.getByTestId('lottie')).toBeTruthy();
     await pastLockout();
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
@@ -123,6 +140,17 @@ describe('CelebrationOverlay', () => {
     const title = screen.getByText('Logro desbloqueado: Racha de cuatro semanas');
     expect(title.props.numberOfLines).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
+  });
+
+  // At 200 % text (195 x 422 window) the title and body slid under Continue; now they scroll above it.
+  it('scrolls the halo, title and body above Continue instead of sliding under it', async () => {
+    mockQueue.current = { kind: 'level', level: 2, key: 'level:2' };
+    await render(<CelebrationOverlay />);
+    type Node = ReturnType<typeof screen.getByText> | null;
+    const inScroll = (node: Node): boolean => (node == null ? false : String(node.type) === 'RCTScrollView' || inScroll(node.parent));
+    expect(inScroll(screen.getByText('Level 2!'))).toBe(true);
+    expect(inScroll(screen.getByText('Roco becomes Stone at level 5.'))).toBe(true);
+    expect(inScroll(screen.getByRole('button', { name: 'Continue' }))).toBe(false);
   });
 
   it('an unknown badge id falls back to the id', async () => {

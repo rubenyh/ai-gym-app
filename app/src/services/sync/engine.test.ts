@@ -358,10 +358,10 @@ describe('review regressions (2026-11-25)', () => {
       const t = tracked(server);
       t.sqlite.exec(`INSERT INTO account_profile (id, handle, display_name, visibility, avatar_path, updated_at, server_revision)
                      VALUES ('${userId}', 'ana', 'Ana', 'public', NULL, '2026-11-01T00:00:00Z', ${revision});
-                     INSERT INTO user_settings VALUES (1, 'kg', 'cm', 'UTC', '2026-11-01T00:00:00Z');
+                     INSERT INTO user_settings (id, weight_unit, length_unit, timezone, updated_at) VALUES (1, 'kg', 'cm', 'UTC', '2026-11-01T00:00:00Z');
                      INSERT INTO weekly_goals VALUES ('2026-11-02', 3, 'UTC');`);
       const serverDoc: AccountSettingsDoc = {
-        id: userId, displayName: 'Ana', visibility: 'public', weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC',
+        id: userId, displayName: 'Ana', visibility: 'public', coachWho: 0, petWho: 0, weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC',
         weeklyGoals: [{ effectiveWeek: '2026-11-02', targetDays: 3, timezone: 'UTC' }],
       };
       for (let i = 0; i < revision; i++) server.write('account_settings', userId, serverDoc);
@@ -404,7 +404,7 @@ describe('review regressions (2026-11-25)', () => {
       // Account loader refresh with the (older) server snapshot while the edit is pending.
       await cacheAccount(db as never, {
         profile: { id: userId, handle: 'ana_new', displayName: 'Ana', visibility: 'public', avatarPath: null, updatedAt: '2026-11-02T00:00:00Z' },
-        settings: { weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC', updatedAt: '2026-11-02T00:00:00Z', revision: 2 },
+        settings: { weightUnit: 'kg', lengthUnit: 'cm', timezone: 'UTC', coachWho: 0, petWho: 0, updatedAt: '2026-11-02T00:00:00Z', revision: 2 },
         goals: serverDoc.weeklyGoals,
       });
       expect(repos.accountSettings.get()).toMatchObject({ displayName: 'Offline name', pendingOps: 1 });
@@ -424,7 +424,7 @@ describe('review regressions (2026-11-25)', () => {
       const { repos, serverDoc, db } = withAccount();
       const snap = (revision: number, displayName: string) => ({
         profile: { id: userId, handle: 'ana', displayName, visibility: 'public' as const, avatarPath: null, updatedAt: '2026-11-02T00:00:00Z' },
-        settings: { weightUnit: 'kg' as const, lengthUnit: 'cm' as const, timezone: 'UTC', updatedAt: '2026-11-02T00:00:00Z', revision },
+        settings: { weightUnit: 'kg' as const, lengthUnit: 'cm' as const, timezone: 'UTC', coachWho: 0, petWho: 0, updatedAt: '2026-11-02T00:00:00Z', revision },
         goals: serverDoc.weeklyGoals,
       });
       await cacheAccount(db as never, snap(3, 'Fresh'));

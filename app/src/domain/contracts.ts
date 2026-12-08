@@ -173,6 +173,9 @@ export const accountSettingsDoc = z.object({
   id: uuid,
   displayName: z.string().trim().min(1).max(50),
   visibility: z.enum(['public', 'private']),
+  /** Chosen coach (0 Marco, 1 Vale, 2 Don Toño) and pet (0 Roco, 1 Toby, 2 Brote); never affects XP. */
+  coachWho: z.number().int().min(0).max(2),
+  petWho: z.number().int().min(0).max(2),
   weightUnit: z.enum(['kg', 'lb']),
   lengthUnit: z.enum(['cm', 'ft_in']),
   timezone: z.string().min(1).max(64),

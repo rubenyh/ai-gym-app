@@ -102,17 +102,20 @@ describe('useCelebrationQueue', () => {
     a.state.summary = summary({ level: 2, badges: [badge('first_workout')], awardedSessionIds: [sessionFixture.id] });
     await act(async () => a.notify());
     expect(result.current.current).toMatchObject({ kind: 'level', level: 2 });
+    expect([result.current.step, result.current.total]).toEqual([1, 3]); // level, badge, week
     expect(a.state.seen.has('level:2')).toBe(true); // another screen can no longer show it
 
     // Double tap on "Continue": the second call for the same item is a no-op.
     const dismiss = result.current.dismiss;
     await act(async () => (dismiss(), dismiss()));
     expect(result.current.current).toMatchObject({ kind: 'badge', badgeId: 'first_workout' });
+    expect([result.current.step, result.current.total]).toEqual([2, 3]);
     // A late call from the previous item's handler does not dismiss the next item.
     await act(async () => dismiss());
     expect(result.current.current).toMatchObject({ kind: 'badge', badgeId: 'first_workout' });
     await act(async () => result.current.dismiss());
     expect(result.current.current).toMatchObject({ kind: 'week', weekStart: weekStart(today) });
+    expect([result.current.step, result.current.total]).toEqual([3, 3]);
     await act(async () => result.current.dismiss());
     expect(result.current.current).toBeNull();
 
