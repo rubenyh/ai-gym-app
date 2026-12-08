@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from coach_api.catalog import load_catalog
-from coach_api.config import DEFAULT_CATALOG
+from coach_api.config import _default_catalog
 from coach_api.main import create_app
 
 from conftest import BASE_SETTINGS, ScriptedProvider, draft, ex
@@ -101,7 +101,7 @@ def approval_doc(draft_response: dict, approval_id: str) -> dict:
 
 
 def test_coach_flow_against_local_supabase():
-    catalog = load_catalog(DEFAULT_CATALOG)
+    catalog = load_catalog(_default_catalog())
     bodyweight = [k for k, e in catalog.items() if e.load_mode == "bodyweight" and e.equipment == ("body weight",)][:4]
     plan = draft({1: [ex(bodyweight[0]), ex(bodyweight[1])], 3: [ex(bodyweight[2]), ex(bodyweight[3])]})
     provider = ScriptedProvider(generate=[plan, plan, "not json", "still not json"])
@@ -187,7 +187,7 @@ def test_concurrent_duplicate_and_cancel_during_generation():
     result is discarded by coach_save_draft and the response reports the stored (cancelled) state."""
     import asyncio
 
-    catalog = load_catalog(DEFAULT_CATALOG)
+    catalog = load_catalog(_default_catalog())
     keys = [k for k, e in catalog.items() if e.load_mode == "bodyweight" and e.equipment == ("body weight",)][:2]
     plan = draft({1: [ex(keys[0])], 3: [ex(keys[1])]})
     provider = ScriptedProvider(interpret=[("sleep", 1.0), ("sleep", 1.0)], generate=[plan, plan])
@@ -308,7 +308,7 @@ def test_last_daily_budget_slot_across_users_under_concurrency():
 def test_duplicate_request_id_fired_concurrently_through_the_app():
     import asyncio
 
-    catalog = load_catalog(DEFAULT_CATALOG)
+    catalog = load_catalog(_default_catalog())
     keys = [k for k, e in catalog.items() if e.load_mode == "bodyweight" and e.equipment == ("body weight",)][:2]
     provider = ScriptedProvider(interpret=[("sleep", 1.0)], generate=[draft({1: [ex(keys[0])], 3: [ex(keys[1])]})])
     settings = replace(BASE_SETTINGS, supabase_url=URL, supabase_anon_key=ANON, timeout_seconds=30)

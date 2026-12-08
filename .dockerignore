@@ -1,0 +1,6 @@
+# Allowlist: only what services/coach-api/Dockerfile copies.
+*
+!services/coach-api/pyproject.toml
+!services/coach-api/coach_api
+!app/assets/catalog/exercises.v1.json
+**/__pycache__

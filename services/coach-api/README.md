@@ -63,3 +63,15 @@ Set the server-only variables from the repo-root [.env.example](../../.env.examp
 
 `GET /health` reports whether a provider and the catalog (`app/assets/catalog/exercises.v1.json`) are loaded.
 Logs carry draft IDs, statuses and error codes only, never tokens or profile/request text.
+
+## Container (hosting, O-09)
+
+From the repo root (the root `.dockerignore` allowlists only the service and the exercise catalog):
+
+```sh
+docker build -f services/coach-api/Dockerfile -t coach-api .
+docker run -p 8000:8000 -e SUPABASE_URL=... -e SUPABASE_ANON_KEY=... -e OPENAI_API_KEY=... -e OPENAI_MODEL=...   -e COACH_CORS_ORIGINS=https://ai-gym-app-curso.pages.dev coach-api
+```
+
+The image listens on `$PORT` (default 8000) and sets `COACH_CATALOG_PATH` to the bundled catalog. Pass secrets
+through the host's environment settings, never through build arguments or the image.
