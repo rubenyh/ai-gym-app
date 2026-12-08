@@ -38,9 +38,9 @@ def _placeholder(value: str | None) -> str | None:
 class Settings:
     supabase_url: str | None
     supabase_anon_key: str | None
-    provider: str  # 'gemini' (only real provider); tests inject a scripted provider directly
-    gemini_api_key: str | None
-    gemini_model: str | None
+    provider: str  # 'openai' (only real provider); tests inject a scripted provider directly
+    openai_api_key: str | None
+    openai_model: str | None
     timeout_seconds: float
     max_repairs: int
     max_output_tokens: int
@@ -58,9 +58,9 @@ class Settings:
         return cls(
             supabase_url=_placeholder(env("SUPABASE_URL")),
             supabase_anon_key=_placeholder(env("SUPABASE_ANON_KEY")),
-            provider=env("COACH_PROVIDER", "gemini"),
-            gemini_api_key=_placeholder(env("GEMINI_API_KEY")),
-            gemini_model=_placeholder(env("GEMINI_MODEL")),
+            provider=env("COACH_PROVIDER", "openai"),
+            openai_api_key=_placeholder(env("OPENAI_API_KEY")),
+            openai_model=_placeholder(env("OPENAI_MODEL")),
             timeout_seconds=float(env("COACH_REQUEST_TIMEOUT_SECONDS", "90")),
             # AI_COACH.md: at most one repair, whatever the env says.
             max_repairs=min(1, int(env("COACH_MAX_REPAIR_ATTEMPTS", "1"))),

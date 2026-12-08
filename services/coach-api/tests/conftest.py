@@ -27,7 +27,7 @@ def new_id() -> str:
 
 
 BASE_SETTINGS = Settings(
-    supabase_url=None, supabase_anon_key=None, provider="scripted", gemini_api_key=None, gemini_model=None,
+    supabase_url=None, supabase_anon_key=None, provider="scripted", openai_api_key=None, openai_model=None,
     timeout_seconds=5, max_repairs=1, max_output_tokens=1000, max_context_chars=12000, max_candidates=120,
     user_requests_per_hour=100, daily_request_cap=1000, catalog_path=Path("unused"),
 )

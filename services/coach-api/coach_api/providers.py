@@ -37,72 +37,63 @@ class ModelProvider(Protocol):
         ...
 
 
-_BLOCKED_FINISH = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "RECITATION", "LANGUAGE", "OTHER"}
+class OpenAIProvider:
+    """OpenAI Chat Completions with JSON-schema structured output. Model name comes from OPENAI_MODEL (O-08).
 
-
-def _name(value: Any) -> str:
-    return str(getattr(value, "name", value) or "")
-
-
-class GeminiProvider:
-    """Google GenAI SDK with structured output. Model name comes from GEMINI_MODEL (open decision O-08).
-
-    The SDK does not retry by default, so each `complete` is one HTTP call; the request budget is enforced by the
-    caller's asyncio deadline.
+    `max_retries=0`: the SDK retries twice by default, which would hide extra calls inside the caller's asyncio
+    deadline. Each `complete` is one HTTP call. No `temperature`: reasoning models reject it.
     """
 
     def __init__(self, api_key: str, model: str, max_output_tokens: int, client: Any = None):
         if client is None:
-            from google import genai  # imported lazily so tests never need credentials
+            from openai import AsyncOpenAI  # imported lazily so tests never need credentials
 
-            client = genai.Client(api_key=api_key)
+            client = AsyncOpenAI(api_key=api_key, max_retries=0)
         self._client = client
         self._model = model
         self._max_tokens = max_output_tokens
-        self.name = f"gemini:{model}"
+        self.name = f"openai:{model}"
 
     async def complete(self, task: Task, system: str, prompt: str, schema: type[BaseModel]) -> str:
-        from google.genai import errors, types
+        import openai
 
         try:
-            response = await self._client.aio.models.generate_content(
+            response = await self._client.chat.completions.create(
                 model=self._model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=system,
-                    response_mime_type="application/json",
-                    response_json_schema=schema.model_json_schema(by_alias=True),
-                    max_output_tokens=self._max_tokens,
-                    temperature=0.3,
-                ),
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                # strict=False: strict mode needs every property required; the validator checks the result anyway.
+                response_format={"type": "json_schema", "json_schema": {
+                    "name": task, "schema": schema.model_json_schema(by_alias=True), "strict": False}},
+                max_completion_tokens=self._max_tokens,
             )
-        except errors.APIError as e:
-            if e.code == 429:
+        except openai.APITimeoutError:  # subclass of APIConnectionError: keep it first
+            raise ProviderError("provider_timeout") from None
+        except openai.APIConnectionError:
+            raise ProviderError("provider_unavailable") from None
+        except openai.APIStatusError as e:
+            if e.status_code == 429:  # rate limit and insufficient_quota
                 raise ProviderError("quota_exceeded") from None
-            if e.code in (408, 504):
+            if e.status_code in (408, 504):
                 raise ProviderError("provider_timeout") from None
-            if e.code >= 500:
+            if e.status_code >= 500:
                 raise ProviderError("provider_unavailable") from None
             raise ProviderError("provider_error", retryable=False) from None  # bad key/model/request: config issue
         except (httpx.TimeoutException, TimeoutError):
             raise ProviderError("provider_timeout") from None
-        except httpx.HTTPError:
-            raise ProviderError("provider_unavailable") from None
 
-        feedback = getattr(response, "prompt_feedback", None)
-        if feedback is not None and getattr(feedback, "block_reason", None):
+        choice = response.choices[0] if response.choices else None
+        if choice is None:
+            raise ProviderError("empty_response")
+        if choice.finish_reason == "content_filter" or getattr(choice.message, "refusal", None):
             raise ProviderError("safety_blocked")
-        candidates = getattr(response, "candidates", None) or []
-        if candidates and _name(candidates[0].finish_reason) in _BLOCKED_FINISH:
-            raise ProviderError("safety_blocked")
-        text = response.text
+        text = choice.message.content
         if not text or not text.strip():
             raise ProviderError("empty_response")
-        return text  # MAX_TOKENS truncation surfaces as invalid JSON and goes through the single repair
+        return text  # finish_reason 'length' surfaces as invalid JSON and goes through the single repair
 
 
 def provider_from_settings(settings: Settings) -> ModelProvider | None:
     """None means 'coach unavailable' (503). Never substitutes a fake provider."""
-    if settings.provider != "gemini" or not settings.gemini_api_key or not settings.gemini_model:
+    if settings.provider != "openai" or not settings.openai_api_key or not settings.openai_model:
         return None
-    return GeminiProvider(settings.gemini_api_key, settings.gemini_model, settings.max_output_tokens)
+    return OpenAIProvider(settings.openai_api_key, settings.openai_model, settings.max_output_tokens)

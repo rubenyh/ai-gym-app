@@ -108,7 +108,7 @@ def create_app(
         _, data = who
         if provider is None:
             raise _error(503, "coach_unavailable",
-                         "The coach is not configured on the server (COACH_PROVIDER/GEMINI_API_KEY/GEMINI_MODEL).", True)
+                         "The coach is not configured on the server (COACH_PROVIDER/OPENAI_API_KEY/OPENAI_MODEL).", True)
         if not catalog:
             raise _error(503, "coach_unavailable", "The exercise catalog is not available on the server.", True)
         # One budget for the whole request: begin + context + both model calls + persist. A small reserve is kept

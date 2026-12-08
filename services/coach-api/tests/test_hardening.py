@@ -1,4 +1,4 @@
-"""Gemini adapter (real code path, fake google-genai client), request budget, concurrency and cancellation."""
+"""OpenAI adapter (real code path, fake openai client), request budget, concurrency and cancellation."""
 
 from __future__ import annotations
 
@@ -9,11 +9,13 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import httpx
+import httpx2
+import openai
 import pytest
-from google.genai import errors, types
+from openai.types.chat import ChatCompletion
 
 from coach_api.models import DraftContent, Intent
-from coach_api.providers import GeminiProvider
+from coach_api.providers import OpenAIProvider, provider_from_settings
 
 from conftest import BASE_SETTINGS, TOKEN, FakeData, Harness, ScriptedProvider, draft, ex, new_id, profile
 
@@ -21,19 +23,24 @@ PLAN = draft({1: [ex("catalog:0001"), ex("catalog:0002")], 3: [ex("catalog:0003"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 
 
-def ok(payload) -> types.GenerateContentResponse:
-    return types.GenerateContentResponse(candidates=[types.Candidate(
-        content=types.Content(role="model", parts=[types.Part(text=json.dumps(payload))]),
-        finish_reason=types.FinishReason.STOP)])
+def completion(content, finish_reason="stop", refusal=None, choices=True) -> ChatCompletion:
+    message = {"role": "assistant", "content": content, "refusal": refusal}
+    return ChatCompletion.model_validate({
+        "id": "c", "object": "chat.completion", "created": 0, "model": "configured-model",
+        "choices": [{"index": 0, "message": message, "finish_reason": finish_reason}] if choices else []})
 
 
-class FakeModels:
-    """Stands in for client.aio.models; each queued item is a response or an exception."""
+def ok(payload) -> ChatCompletion:
+    return completion(json.dumps(payload))
+
+
+class FakeCompletions:
+    """Stands in for client.chat.completions; each queued item is a response or an exception."""
 
     def __init__(self, *items):
         self.items, self.calls = list(items), []
 
-    async def generate_content(self, **kwargs):
+    async def create(self, **kwargs):
         self.calls.append(kwargs)
         item = self.items.pop(0)
         if isinstance(item, BaseException):
@@ -41,66 +48,77 @@ class FakeModels:
         return item
 
 
-def gemini(*items) -> tuple[GeminiProvider, FakeModels]:
-    models = FakeModels(*items)
-    return GeminiProvider("unused", "configured-model", 1234, client=SimpleNamespace(aio=SimpleNamespace(models=models))), models
+def openai_provider(*items) -> tuple[OpenAIProvider, FakeCompletions]:
+    completions = FakeCompletions(*items)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    return OpenAIProvider("unused", "configured-model", 1234, client=client), completions
 
 
 def body(rid=None, text="Build me a plan"):
     return {"requestId": rid or new_id(), "mode": "create", "programId": None, "baseRevision": None, "preferencesText": text}
 
 
-# ------------------------------------------------------------------ Gemini adapter
+# ------------------------------------------------------------------ OpenAI adapter
 
 
-def test_gemini_adapter_structured_output_end_to_end():
-    provider, models = gemini(ok({}), ok(PLAN))
+def test_openai_adapter_structured_output_end_to_end():
+    provider, completions = openai_provider(ok({}), ok(PLAN))
     h = Harness(FakeData(profile()), provider)
     r = h.client.post("/v1/coach/drafts", json=body(), headers=AUTH).json()
-    assert r["status"] == "ready" and provider.name == "gemini:configured-model"
-    interpret, generate = models.calls
+    assert r["status"] == "ready" and provider.name == "openai:configured-model"
+    interpret, generate = completions.calls
     for call, schema in ((interpret, Intent), (generate, DraftContent)):
-        cfg = call["config"]
-        assert call["model"] == "configured-model" and cfg.max_output_tokens == 1234
-        assert cfg.response_mime_type == "application/json" and cfg.tools is None
-        assert cfg.response_json_schema == schema.model_json_schema(by_alias=True)
-        assert "untrusted" in cfg.system_instruction
-    gen_schema = generate["config"].response_json_schema
+        assert call["model"] == "configured-model" and call["max_completion_tokens"] == 1234
+        assert "tools" not in call and "temperature" not in call
+        fmt = call["response_format"]
+        assert fmt["type"] == "json_schema" and fmt["json_schema"]["schema"] == schema.model_json_schema(by_alias=True)
+        system, user = call["messages"]
+        assert system["role"] == "system" and "untrusted" in system["content"] and user["role"] == "user"
+    gen_schema = generate["response_format"]["json_schema"]["schema"]
     assert gen_schema["additionalProperties"] is False and "days" in gen_schema["properties"]
     assert "exerciseKey" in gen_schema["$defs"]["DraftExercise"]["properties"]  # camelCase like the validator
 
 
-def _api_error(cls, code):
-    return cls(code, {"error": {"code": code, "message": "upstream detail", "status": "X"}})
+_REQ = httpx2.Request("POST", "https://api.openai.com/v1/chat/completions")
+
+
+def _status_error(cls, code):
+    return cls("upstream detail", response=httpx2.Response(code, request=_REQ), body={"message": "upstream detail"})
 
 
 @pytest.mark.parametrize("item,code,retryable", [
-    (_api_error(errors.ClientError, 429), "quota_exceeded", True),
-    (_api_error(errors.ServerError, 503), "provider_unavailable", True),
-    (_api_error(errors.ServerError, 504), "provider_timeout", True),
-    (_api_error(errors.ClientError, 400), "provider_error", False),
+    (_status_error(openai.RateLimitError, 429), "quota_exceeded", True),
+    (_status_error(openai.InternalServerError, 503), "provider_unavailable", True),
+    (_status_error(openai.APIStatusError, 504), "provider_timeout", True),
+    (_status_error(openai.BadRequestError, 400), "provider_error", False),
+    (_status_error(openai.AuthenticationError, 401), "provider_error", False),
+    (_status_error(openai.NotFoundError, 404), "provider_error", False),
+    (openai.APITimeoutError(request=_REQ), "provider_timeout", True),
+    (openai.APIConnectionError(request=_REQ), "provider_unavailable", True),
     (httpx.ReadTimeout("slow"), "provider_timeout", True),
-    (httpx.ConnectError("down"), "provider_unavailable", True),
-    (types.GenerateContentResponse(prompt_feedback=types.GenerateContentResponsePromptFeedback(
-        block_reason=types.BlockedReason.SAFETY)), "safety_blocked", True),
-    (types.GenerateContentResponse(candidates=[types.Candidate(finish_reason=types.FinishReason.SAFETY)]),
-     "safety_blocked", True),
-    (types.GenerateContentResponse(candidates=[]), "empty_response", True),
-    (types.GenerateContentResponse(candidates=[types.Candidate(
-        content=types.Content(role="model", parts=[types.Part(text="  ")]), finish_reason=types.FinishReason.STOP)]),
-     "empty_response", True),
+    (completion(None, refusal="I can't help with that."), "safety_blocked", True),
+    (completion(None, finish_reason="content_filter"), "safety_blocked", True),
+    (completion(None, choices=False), "empty_response", True),
+    (completion("  "), "empty_response", True),
 ])
-def test_gemini_failures_are_recoverable_and_leak_nothing(item, code, retryable):
-    provider, models = gemini(item)
+def test_openai_failures_are_recoverable_and_leak_nothing(item, code, retryable):
+    provider, completions = openai_provider(item)
     data = FakeData(profile())
     h = Harness(data, provider)
     r = h.client.post("/v1/coach/drafts", json=body(), headers=AUTH)
     out = r.json()
     assert r.status_code == 200 and out["status"] == "failed"
     assert out["error"]["code"] == code and out["error"]["retryable"] is retryable
-    assert "upstream detail" not in r.text and len(models.calls) == 1  # no retry loop, no repair on provider errors
+    assert "upstream detail" not in r.text and len(completions.calls) == 1  # no retry loop, no repair on provider errors
     assert data.drafts[out["draftId"]]["status"] == "failed"
     assert set(data.calls) <= {"begin_request", "get_context", "save_draft"}  # nothing touches plans
+
+
+def test_settings_build_openai_provider_without_retries():
+    settings = replace(BASE_SETTINGS, provider="openai", openai_api_key="sk-test", openai_model="m")
+    provider = provider_from_settings(settings)
+    assert provider.name == "openai:m" and provider._client.max_retries == 0
+    assert provider_from_settings(replace(settings, openai_model=None)) is None
 
 
 # ------------------------------------------------------------------ one budget for DB + model calls
