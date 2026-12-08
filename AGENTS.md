@@ -64,6 +64,9 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 | Dev server | `npx expo start` | serves the installed development build |
 | Web app | `npx expo start --web --port 8081` with browser-reachable `EXPO_PUBLIC_*` URLs ([SETUP.md](docs/guides/SETUP.md#2b-web-browser)) | verified 2026-11-26 in the Orca browser against the local stack; see [web validation](docs/planning/IMPLEMENTATION_PLAN.md#web-build-and-browser-validation-2026-11-26) |
 | iOS dev build | `npm run ios` | **not verified**: needs macOS or EAS Build (open O-06) |
+| Web release export | `npx expo export -p web` (in `app/`) with `EXPO_PUBLIC_*` passed explicitly ([RELEASE.md](docs/guides/RELEASE.md)) | verified 2026-12-07 with placeholder values: writes `app/dist` (~15 MB) including `_headers`/`_redirects`; hosted deploy (Netlify) not run yet |
+| Windows installer | `npm ci`, `node node_modules/electron/install.js`, `npm run dist:win` (in `desktop/`, after the web export) | verified 2026-12-07: `desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe` (~126 MB, unsigned); packaged app loads `aigym://app/sign-in` cross-origin isolated with OPFS |
+| Android release APK | `npx eas-cli@latest build -p android --profile preview` (in `app/`) | **not run yet**: needs an Expo account and the hosted Supabase values in `app/eas.json` (D-38) |
 | Local backend | `supabase start` (repo root) | works with Docker Desktop running (local stack only) |
 | Backend readiness | `bash scripts/supabase-ready.sh` (repo root) | probes REST + Storage via Kong; on 502 restarts Kong once (stale container IPs after `db reset`), bounded 10 × 1 s |
 | Apply new migrations | `supabase migration up --local` | applies pending files without wiping data |
