@@ -1,0 +1,5 @@
+# Netlify response headers. expo-sqlite on web (wa-sqlite + OPFS) needs SharedArrayBuffer,
+# which browsers expose only to cross-origin isolated pages (D-35, metro.config.js).
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
