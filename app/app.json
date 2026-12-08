@@ -51,6 +51,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "343a64e0-f13a-43a1-9167-5093c7fb2a96"
+      }
+    },
+    "owner": "hiram024"
   }
 }
