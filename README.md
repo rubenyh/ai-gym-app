@@ -145,3 +145,9 @@ y [docs/architecture/DATA_AND_SYNC.md](docs/architecture/DATA_AND_SYNC.md).
 Desarrollo local: [docs/guides/SETUP.md](docs/guides/SETUP.md).
 Cómo generar y publicar los builds: [docs/guides/RELEASE.md](docs/guides/RELEASE.md).
 Instrucciones de ingeniería: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Equipo
+
+- [@rubenyh](https://github.com/rubenyh)
+- [@Hiram024](https://github.com/Hiram024)
+- [@CedricMrtz](https://github.com/CedricMrtz)
