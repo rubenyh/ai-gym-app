@@ -724,6 +724,13 @@ Two changes, then one rebuild of each platform from the new `main` ([RELEASE.md 
   and the desktop rail, no "ask the coach" suggestion on Train, no training-profile link in settings. Tests cover
   both cases (no URL: four tabs and no entries; URL set: five tabs).
 
+Rebuilt from `ca10b98` (merge of PR #6) and published in the same v1.0.0 release (assets replaced with
+`--clobber`): APK EAS build `5ff34858`, Cloudflare Pages deployment `a181b27c`, Windows installer from the same
+export. All three show four tabs; on the APK a finished workout was edited without a crash, a quick workout
+finished with +100 XP confirmed, and sign-out/sign-in worked. Results table: [RELEASE.md §8](../guides/RELEASE.md).
+Checks at `12c4594`: typecheck exit 0, lint exit 0, `npm test` 43 suites passed (1 skipped), 391 tests passed
+(11 skipped).
+
 ---
 
 ## First concrete step

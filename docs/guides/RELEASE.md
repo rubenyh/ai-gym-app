@@ -181,3 +181,14 @@ links: rebuild all three from the new `main`, then replace the assets.
 gh release upload v1.0.0 AI-Gym-App-1.0.0.apk desktop/release/AI-Gym-App-Setup-1.0.0-x64.exe --clobber
 ```
 
+Results (rebuilt from `ca10b98`, the merge of PR #6):
+
+| Build | Result |
+| --- | --- |
+| Android APK, EAS build `5ff34858` (about 24 min) | installed over v1.0.0 with `adb install -r` on the Galaxy A25: four tabs (Home, Workouts, Community, Progress), no coach suggestion on Train, no training-profile link in settings; a finished workout edited (reps 10 → 12) and saved with no crash and a clean `logcat`; a quick workout (bench press 95 lb × 5) finished with "+100 XP confirmed" and the level-3 celebration; sign-out and sign-in work |
+| Web, Cloudflare Pages deployment `a181b27c` | bundle points at `tueznndzxhloxncwnclz`, not `127.0.0.1:54321`; COOP/COEP on `/` and `/progress`; `crossOriginIsolated`; four tabs in the bottom bar at 390 px and a four-section rail at 1440 px; requests only to the site and Supabase; no console errors |
+| Windows installer | built from the same export, installed with `/S`: four-section rail, `crossOriginIsolated`, no console errors |
+
+The README screenshots `docs/images/web-inicio.png` and `docs/images/windows-inicio.png` were replaced (the old ones
+showed the Coach tab); `android-resumen.png` shows no tabs and stays.
+
