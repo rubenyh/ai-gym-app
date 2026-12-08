@@ -259,7 +259,7 @@ Work:
 - (Done by hand, D-12; the `reset-project` script no longer exists.) Run `npm run reset-project` in `app/` (moves starter to `app/example/`, which is gitignored), or delete
   starter screens deliberately; keep `src/app/` thin.
 - Fix the 3 current `npx tsc --noEmit` errors; configure ESLint (`npm run lint`) and jest-expo + RNTL with
-  one real test; add `typecheck`/`test` npm scripts and record them in [AGENTS.md](../../AGENTS.md#commands-verified-against-this-repository-on-2026-11-25).
+  one real test; add `typecheck`/`test` npm scripts and record them in [CONTRIBUTING.md](../../CONTRIBUTING.md#commands-verified-against-this-repository-on-2026-11-25).
 - Set app name/scheme/bundle IDs (blocked on **O-05**).
 - `npx expo install expo-sqlite expo-dev-client`, Rive + Nitro, and confirm Reanimated/worklets already present.
 - Central tab shell (Home, Workouts, Coach, Community, Progress) with placeholder screens.
@@ -507,7 +507,7 @@ Blockers: **O-10** reference devices; **O-11** only if external release is plann
 
 ## UI identity slice (2026-11-29)
 
-Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../superpowers/specs/2026-11-29-ui-identity-design.md), decision D-36, character contract [CHARACTERS.md](../architecture/CHARACTERS.md). Milestone: M7 (polish). Code-complete for the Home, train, celebrate path:
+Branch `ui/identity-slice`; spec [2026-11-29-ui-identity-design.md](../design/2026-11-29-ui-identity-design.md), decision D-36, character contract [CHARACTERS.md](../architecture/CHARACTERS.md). Milestone: M7 (polish). Code-complete for the Home, train, celebrate path:
 
 | Area | Commits |
 | --- | --- |
@@ -560,7 +560,7 @@ Commits after the Task 12 table above (`git log --oneline 752b2a3..HEAD`, extend
 | `9126ec3` | fix(workouts): keep the set table Previous header whole at 380-390 px |
 | `142bc8f` | fix(workouts): drop Resume under the session bar label when the row is too narrow |
 
-Frontend checks at `142bc8f`, via `npx jest --runTestsByPath <all test files>`: 38 suites passed, 1 skipped; 330 tests passed, 11 skipped. Typecheck 0 errors after regenerating typed routes first; lint exit 0. Plain `npm test` on this machine currently discovers only 5 suites / 80 tests, and plain `npm run typecheck` reports 49 typed-route errors (TS2322/TS2345). Both come from the same Node 24.19 + OneDrive issue: Node reports OneDrive cloud files as symlinks, so jest pattern discovery misses tests and expo typed-route generation emits no routes. They are local environment quirks, not repo defects; the AGENTS.md command statuses are unchanged.
+Frontend checks at `142bc8f`, via `npx jest --runTestsByPath <all test files>`: 38 suites passed, 1 skipped; 330 tests passed, 11 skipped. Typecheck 0 errors after regenerating typed routes first; lint exit 0. Plain `npm test` on this machine currently discovers only 5 suites / 80 tests, and plain `npm run typecheck` reports 49 typed-route errors (TS2322/TS2345). Both come from the same Node 24.19 + OneDrive issue: Node reports OneDrive cloud files as symlinks, so jest pattern discovery misses tests and expo typed-route generation emits no routes. They are local environment quirks, not repo defects; the CONTRIBUTING.md command statuses are unchanged.
 
 Backend suites at `02dfa53` (backend untouched since), run by the controller: `bash scripts/supabase-ready.sh` ok; `supabase test db` Files=13 Tests=248 PASS; `npm run test:integration` 11/11; coach `pytest` 51 passed (local env); `node --test supabase/tests/api/*.test.mjs` 21/21 twice (one run right after `db reset` was 15/21 on duplicate handles, so it is flaky right after a reset); `supabase db lint --local --level warning` no errors.
 

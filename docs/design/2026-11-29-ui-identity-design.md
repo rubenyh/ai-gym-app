@@ -1,7 +1,7 @@
 # Design: premium visual identity + vertical slice (Home → train → celebrate)
 
 Status: approved by the user, 2026-11-29. Requirements: GAME-01/02, SESSION-01..04, PROGRESS-01, NFR-01/06.
-Milestone: M7 (polish). Decision record: D-36 in [DECISIONS.md](../../planning/DECISIONS.md).
+Milestone: M7 (polish). Decision record: D-36 in [DECISIONS.md](../planning/DECISIONS.md).
 
 ## Intent
 
@@ -99,7 +99,7 @@ flow finished end to end; the rest of the screens follow afterwards.
 ## Lottie (authored, non-interactive)
 
 - `lottie-react-native` via `npx expo install`; the builder confirms the web peer package required for SDK 58
-  (the versioned Lottie page returned 404; use `docs.expo.dev/llms.txt`).
+  (the versioned Lottie page returned 404; use the unversioned docs page).
 - Slice animations: level-up/XP, badge unlocked, weekly goal met (week, not day), PR. Provisional: simple original
   JSON in the palette under `app/assets/lottie/` with ATTRIBUTION; replaceable.
 - Reduced motion → static final frame + text. Never blocks navigation (tap to skip).
@@ -147,7 +147,7 @@ JSON content, coach lines, commit order.
 ## Docs to update
 
 `docs/planning/DECISIONS.md` (D-36; O-03 partly defined), `docs/product/SCREENS_AND_FLOWS.md` (visual design line),
-`docs/architecture/CHARACTERS.md` (new), `AGENTS.md` command table if a script is added. New dependencies:
+`docs/architecture/CHARACTERS.md` (new), `CONTRIBUTING.md` command table if a script is added. New dependencies:
 `expo-haptics`, `expo-localization`, `lottie-react-native` (+ web peer), `@expo-google-fonts/*`, all via
 `npx expo install`; no new environment variables.
 

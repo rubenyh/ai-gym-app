@@ -1,7 +1,7 @@
 # Local setup
 
 How to run the app, the local backend and the coach service on a development machine. Commands and their
-verification status: [AGENTS.md](../../AGENTS.md#commands-verified-against-this-repository-on-2026-11-25).
+verification status: [CONTRIBUTING.md](../../CONTRIBUTING.md#commands-verified-against-this-repository-on-2026-11-25).
 
 ## Prerequisites (versions observed 2026-11-25)
 
