@@ -25,7 +25,7 @@ Expo + React Native + strict TypeScript replaces Flutter. Use an Expo developmen
 | UI motion | react-native-reanimated + SDK-compatible worklets dependencies | Keyframes, timing/spring animations, XP bars, transitions. |
 | Gestures | react-native-gesture-handler | Reordering and native gestures. |
 | Coach service | FastAPI, Pydantic, LangGraph | Python server authenticates Supabase access tokens, runs bounded graph. |
-| Model | Google GenAI SDK, Gemini | Backend-only provider adapter; model chosen/configured later. |
+| Model | `openai` SDK, OpenAI Chat Completions (D-40) | Backend-only provider adapter; model ID from `OPENAI_MODEL` (O-08). |
 | Cloud | Supabase Postgres, Auth, Storage | RLS and server-authoritative rewards; Realtime optional, not required for correctness. |
 
 Use Expo-compatible installation commands for native packages. Do not copy preview/RC versions from documentation into the project automatically. Commit the chosen package-manager lockfile. Enable only necessary native permissions.

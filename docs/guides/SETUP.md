@@ -22,7 +22,7 @@ Real `.env*` files are gitignored; copy the templates and fill values from `supa
 | Template | Copy to | Contains |
 | --- | --- | --- |
 | [app/.env.example](../../app/.env.example) | `app/.env` | `EXPO_PUBLIC_*` only (bundled into the app): Supabase URL, anon key, coach URL. Android emulator: `http://10.0.2.2:54321`. |
-| [.env.example](../../.env.example) | shell env of the coach service | server-only: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `COACH_*` limits. Never prefix these `EXPO_PUBLIC_` or put them under `app/`. |
+| [.env.example](../../.env.example) | shell env of the coach service | server-only: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `COACH_*` limits. Never prefix these `EXPO_PUBLIC_` or put them under `app/`. |
 
 ## 1. Local Supabase (repo root, Docker running)
 
@@ -126,7 +126,7 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn coach_api.main:app_factory --factory --host 127.0.0.1 --port 8000
 ```
 
-Without `GEMINI_API_KEY`/`GEMINI_MODEL` (open O-08) the service answers `503 coach_unavailable`; manual training
+Without `OPENAI_API_KEY`/`OPENAI_MODEL` (O-08) the service answers `503 coach_unavailable`; manual training
 features do not depend on it. Details: [services/coach-api/README.md](../../services/coach-api/README.md).
 
 ## Hosted configuration: not done

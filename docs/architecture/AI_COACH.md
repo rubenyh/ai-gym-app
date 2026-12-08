@@ -18,7 +18,7 @@ Validate profile completeness; ask a focused structured clarification when the r
 
 1. **authenticate/load_context**: verify Supabase token and ownership; load a consistent profile/program revision.
 2. **validate_inputs**: validate forms, size/rate limits, supported training mode, and available information.
-3. **interpret_request**: Gemini returns typed intent, priorities and constraints; natural-language text cannot override system constraints or invoke arbitrary tools.
+3. **interpret_request**: the model (OpenAI, D-40) returns typed intent, priorities and constraints; natural-language text cannot override system constraints or invoke arbitrary tools.
 4. **select_candidates**: code filters catalog by supported tracking mode, equipment and explicit exclusions. No embedding/vector database required initially.
 5. **generate_draft**: model proposes days/routines/sets/reps/optional rest using only allowed candidate IDs.
 6. **validate_draft**: Pydantic and deterministic checks validate references, day count, set/rep bounds, duplicates, duration estimates, equipment, and exclusions. Bounds must be versioned configuration, not portrayed as medical guarantees.
@@ -49,10 +49,10 @@ Approval may use a Supabase RPC and outbox operation, not an arbitrary unauthent
 
 **Status: pending, not built.** The redesign round (D-37) ships the chat interface only. The coach service has no chat endpoint yet, so `exampleCoachChat` in `app/src/features/coach/chat.ts` answers free-form questions on the device with fixed replies that the UI labels as examples, and routes program requests to `POST /v1/coach/drafts`. Nothing below exists until it is implemented and tested.
 
-To connect Gemini to the chat:
+To connect the model to the chat:
 
 - Add `POST /v1/coach/chat` to `services/coach-api` (same Supabase bearer-token check and ownership as the draft endpoints). Its request and response shapes are not defined yet; define them with tests before the app depends on them.
-- Gemini is called only from the server with `GEMINI_API_KEY` and `GEMINI_MODEL` from the root `.env` (server-only, never `EXPO_PUBLIC_`, never under `app/`, never logged); the model choice, key and operator budget remain open (O-08).
+- OpenAI is called only from the server with `OPENAI_API_KEY` and `OPENAI_MODEL` from the root `.env` or the host's secrets (server-only, never `EXPO_PUBLIC_`, never under `app/`, never logged); the exact model ID and operator budget remain open (O-08).
 - Implement the app's `CoachChat` interface (`chat.ts`) against that endpoint with the user's Supabase access token, configured through the existing `EXPO_PUBLIC_COACH_API_URL`; keep the example replies only as an offline or failure fallback, still labelled.
 - Apply the existing usage caps (D-33: per-user hourly and operator daily) to chat calls as well as drafts.
 - Chat messages and replies are coach data: private to the owner, never in profiles, posts or logs; do not log raw message text or profile context.
@@ -60,12 +60,12 @@ To connect Gemini to the chat:
 
 ## Reliability
 
-Initial request budget: 90 seconds total, maximum one repair, configurable input/output limits and user request rate limits. Enforce an operator budget cap even though the app is free. Failed budget/provider/network calls preserve existing plans and allow retry. Never log raw sensitive profile payloads or model credentials. Keep the exact Gemini model configurable and provider access behind an adapter.
+Initial request budget: 90 seconds total, maximum one repair, configurable input/output limits and user request rate limits. Enforce an operator budget cap even though the app is free. Failed budget/provider/network calls preserve existing plans and allow retry. Never log raw sensitive profile payloads or model credentials. Keep the exact OpenAI model configurable and provider access behind an adapter.
 
-Gemini structured output improves schema conformance but does not prove exercise validity. Validation must occur outside the model. Only trusted catalog lookup and draft persistence are available to the graph; it cannot modify active plans, run shell code, or access arbitrary URLs.
+Structured output (JSON schema) improves schema conformance but does not prove exercise validity. Validation must occur outside the model. Only trusted catalog lookup and draft persistence are available to the graph; it cannot modify active plans, run shell code, or access arbitrary URLs.
 
 ## Evaluation cases
 
 Cover beginner/experienced profiles, limited equipment, two versus five available days, back/biceps requests, unavailable exercise IDs, malformed output, conflicting preferences, prompt injection, missing history, limitations requiring clarification, timeout, duplicate request, stale approval, and duplicate approval. Assert that no failed or unapproved draft changes active plans. Use mocked provider responses for deterministic checks and a small optional live evaluation set.
 
-References: https://ai.google.dev/gemini-api/docs/structured-output and https://github.com/hasaneyldrm/exercises-dataset.
+References: https://platform.openai.com/docs/guides/structured-outputs and https://github.com/hasaneyldrm/exercises-dataset.

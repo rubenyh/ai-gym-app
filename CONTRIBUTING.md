@@ -80,7 +80,7 @@ Supabase CLI 2.75.0 (3.4.0 available). Run app commands from `app/`.
 | Catalog import | `node scripts/import-exercises.mjs <clone-of-exercises-dataset>` (in `app/`) | writes `assets/catalog/exercises.v1.json` (metadata only, pinned SHA in ATTRIBUTION.md) |
 | Lottie build | `node scripts/build-lottie.mjs` (in `app/`) | writes `assets/lottie/*.json` from `src/design/tokens.ts` palette; run 2026-11-29, second run produces no diff |
 | Sync end-to-end | `set -a; eval "$(supabase status -o env)"; set +a; npm run test:integration` (in `app/`) | passes, 11 tests; real engine + repositories vs local stack; refuses non-local URLs |
-| Coach tests | `.venv/Scripts/python -m pytest -q` (in `services/coach-api/`, venv per [its README](services/coach-api/README.md)) | passes, 51 with local env exported (`set -a; eval "$(supabase status -o env)"; set +a`); without it the 5 integration tests skip. They use a scripted model and the local stack, no Gemini key |
+| Coach tests | `.venv/Scripts/python -m pytest -q` (in `services/coach-api/`, venv per [its README](services/coach-api/README.md)) | passes, 51 with local env exported (`set -a; eval "$(supabase status -o env)"; set +a`); without it the 5 integration tests skip. They use a scripted model and the local stack, no OpenAI key |
 
 Full local setup (prerequisites, env files, stack, app, coach): [docs/guides/SETUP.md](docs/guides/SETUP.md).
 Update this table when a command is added or its status changes. Never document a command you have
@@ -124,8 +124,8 @@ not run or confirmed exists.
 ## Secrets
 
 - Public mobile config: [`app/.env.example`](app/.env.example) (`EXPO_PUBLIC_*` only — bundled into the app).
-- Server-only secrets: [`.env.example`](.env.example) (service-role key, Gemini key, OAuth secrets).
-- A Gemini key, Supabase service-role/secret key, or OAuth secret must **never** be prefixed
+- Server-only secrets: [`.env.example`](.env.example) (service-role key, OpenAI key, OAuth secrets).
+- An OpenAI key, Supabase service-role/secret key, or OAuth secret must **never** be prefixed
   `EXPO_PUBLIC_`, placed under `app/`, logged, or committed. Real `.env*` files are gitignored.
 - Do not log access tokens or raw profile/coach payloads.
 

@@ -21,7 +21,7 @@ la misma cuenta entre teléfono, web y escritorio.
 | Web | La misma app de Expo exportada como sitio estático (`npx expo export -p web`), publicada en Cloudflare Pages | Mismo código que Android. Cloudflare Pages permite los encabezados COOP/COEP que necesita SQLite en el navegador (wa-sqlite + OPFS); GitHub Pages no los permite. Se probó primero Netlify, pero en su plan gratis agrega un botón "Powered by Netlify" que en el teléfono tapa "Terminar entrenamiento". |
 | Windows | Electron 45 que empaqueta el mismo export web, con instalador NSIS (electron-builder) | Reutiliza la app web completa sin compilar código nativo de Windows. Sirve los archivos desde un esquema propio y seguro (`aigym://`) con los encabezados COOP/COEP, así que funciona sin conexión igual que la web. |
 | Backend | Supabase (Postgres con RLS, RPCs, Auth y Storage) | Servicio externo gestionado: cuentas, sincronización y privacidad aplicada en la base de datos, no en la interfaz. |
-| Coach (opcional) | FastAPI + LangGraph + Gemini (`services/coach-api`) | Genera borradores de programa que el usuario aprueba. **No está desplegado en esta entrega** (ver Restricciones). |
+| Coach (opcional) | FastAPI + LangGraph + OpenAI (`services/coach-api`) | Genera borradores de programa que el usuario aprueba. **No está desplegado en esta entrega** (ver Restricciones). |
 
 Las tres plataformas comparten el mismo código de interfaz (`app/`) y la misma cuenta. Cada una respeta sus
 convenciones:
@@ -75,7 +75,7 @@ Abre https://ai-gym-app-curso.pages.dev en Chrome, Edge o Firefox de escritorio 
 | Web | Navegador con OPFS y aislamiento entre orígenes (COEP `credentialless`): Chrome o Edge recientes y Firefox reciente. **Safari y los navegadores de iOS no están soportados.** La web permite una pestaña activa por cuenta. |
 | iOS y macOS | No incluidos: compilar para Apple requiere macOS o una cuenta de desarrollador de Apple. |
 | Cuentas | Solo correo y contraseña. "Continuar con Google" no está configurado en el servidor de esta entrega. La confirmación por correo está desactivada porque el correo gratuito de Supabase limita los envíos por hora. |
-| Coach | No aparece en esta entrega porque su servicio (Gemini) no está desplegado: la app oculta la pestaña Coach y sus accesos cuando el build no tiene configurado el servicio. Las rutinas y los entrenamientos funcionan sin él, y el personaje del coach sigue en Inicio, Resumen y "Tu equipo". |
+| Coach | No aparece en esta entrega porque su servicio (OpenAI) no está desplegado: la app oculta la pestaña Coach y sus accesos cuando el build no tiene configurado el servicio. Las rutinas y los entrenamientos funcionan sin él, y el personaje del coach sigue en Inicio, Resumen y "Tu equipo". |
 | Idioma | La app usa el idioma del dispositivo o del navegador (español o inglés). Algunas pantallas secundarias (acceso, catálogo, logros, peso corporal, detalles) siguen en inglés. Los nombres de los ejercicios del catálogo están en inglés. |
 | Personajes | Arte estático provisional (SVG). Las animaciones finales en Rive no existen todavía. |
 | Sincronización en segundo plano | Es oportunista: ocurre al abrir la app o al recuperar conexión, no mientras el sistema la suspende. |
@@ -88,7 +88,7 @@ Abre https://ai-gym-app-curso.pages.dev en Chrome, Edge o Firefox de escritorio 
   - Storage: avatares y fotos de publicaciones, en buckets privados.
 - **Cloudflare Pages:** hosting HTTPS de la versión web.
 - **Expo Application Services (EAS Build):** compilación del APK en la nube.
-- **Google Gemini:** solo a través de `services/coach-api`. No se usa en esta entrega porque ese servicio no está desplegado.
+- **OpenAI:** solo a través de `services/coach-api`; la clave vive solo en el servidor. No se usa en esta entrega porque ese servicio no está desplegado.
 
 ## Capturas
 
@@ -126,7 +126,7 @@ flowchart LR
     ST["Storage privado"]
   end
   A & W & D -. "opcional, no desplegado" .-> C["coach-api (FastAPI + LangGraph)"]
-  C -.-> G["Google Gemini"]
+  C -.-> G["OpenAI"]
   C -.-> PG
 ```
 
@@ -143,7 +143,7 @@ y [docs/architecture/DATA_AND_SYNC.md](docs/architecture/DATA_AND_SYNC.md).
 | `app/` | La app (Expo Router, pantallas, SQLite, sync, diseño, i18n) |
 | `desktop/` | Envoltorio Electron para Windows |
 | `supabase/` | Migraciones, políticas RLS y pruebas (pgTAP y API) |
-| `services/coach-api/` | Servicio del coach (FastAPI + LangGraph + Gemini) |
+| `services/coach-api/` | Servicio del coach (FastAPI + LangGraph + OpenAI) |
 | `docs/` | Producto, arquitectura, base de datos, decisiones y guías |
 
 Desarrollo local: [docs/guides/SETUP.md](docs/guides/SETUP.md).

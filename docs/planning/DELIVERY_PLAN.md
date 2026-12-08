@@ -7,7 +7,7 @@
 3. Import pinned catalog metadata; manual routine/program CRUD, empty/routine sessions, immediate local saves, timer and restart recovery.
 4. Implement transactional sync, conflict recovery, tombstones, idempotent operations, auth pause/resume, and status UI. Add meaningful integration fixtures before layering social features.
 5. Progress calculations, corrected-session handling, server reward reconciliation, weekly goals, pet states and badges.
-6. Coach graph/API with mocked model, deterministic validation and explicit approval; then integrate selected Gemini model and bounded usage.
+6. Coach graph/API with mocked model, deterministic validation and explicit approval; then integrate the selected OpenAI model (D-40) and bounded usage.
 7. Social profiles/follows/blocks, snapshots, post upload/visibility, feed, comments/likes and independent copies.
 8. Polish media/motion, accessibility, recovery states, privacy checks, device tests and documentation. No automatic public deployment.
 
@@ -33,7 +33,7 @@
 | Character assets | One pet and separate coach; create/choose authorized Rive assets later. |
 | Exercise media | Dataset metadata/instructions under its applicable MIT terms; images/GIFs require separate Gym Visual rights. Use placeholders until resolved. |
 | Dependency versions | Inspect actual project; choose mutually compatible stable Expo/native versions and lock them. |
-| AI model | Gemini adapter; choose model after availability/cost/quality evaluation, configure server-side. |
+| AI model | OpenAI adapter (D-40, Gemini kept on branch `rubenyh/coach-gemini`); model ID configured server-side (O-08). |
 | Hosting | Local FastAPI first; choose deployment later. App users being free does not make API/hosting free. |
 | Device performance baseline | Name representative Android/iOS devices before asserting performance targets. |
 | XP balance | Proposed values are configurable defaults; assess through prototype use. |

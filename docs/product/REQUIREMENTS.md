@@ -36,7 +36,7 @@
 | NFR-02 | Atomic local persistence. | Session mutation and outbox insertion either both commit or neither does. Test interrupted writes and recovery. |
 | NFR-03 | Reliable retry and migrations. | Retry is bounded/backed off; migrations preserve history; test duplicate requests, partial sync, restart, and an old database upgrade. |
 | NFR-04 | Backend-enforced privacy. | Test separate accounts against database, API, and Storage paths; unauthorized access fails even with a modified client. |
-| NFR-05 | Secret separation. | Gemini and privileged Supabase credentials exist only on trusted backend; logs exclude tokens and sensitive coach/profile payloads. |
+| NFR-05 | Secret separation. | Model-provider (OpenAI) and privileged Supabase credentials exist only on trusted backend; logs exclude tokens and sensitive coach/profile payloads. |
 | NFR-06 | Accessible usable UI. | Screen-reader labels, scalable text, adequate contrast, large touch targets, reduced-motion handling; essential actions work without animation. |
 | NFR-07 | Maintainable modules. | Routes stay thin; shared tokens; database and API boundaries testable; no persistent workout source of truth duplicated in Zustand. |
 | NFR-08 | Account isolation. | Switching users never reveals previous user's local data. Sign-out warns about pending changes and offers sync/cancel or explicit discard. |
