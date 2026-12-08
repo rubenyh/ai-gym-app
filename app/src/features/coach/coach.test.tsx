@@ -11,6 +11,8 @@ import { DraftReviewScreen } from './draft-review-screen';
 import { coachQueryClient } from './ui';
 
 jest.mock('@/services/supabase/client', () => ({ supabase: {} }));
+// The character has its own tests; here it only needs to render nothing (the Rive runtime is ESM-only in Jest).
+jest.mock('@/components/characters/characters', () => ({ CoachCharacter: () => null }));
 jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({ isConnected: true }) }));
 let mockUuid = 0;
 jest.mock('expo-crypto', () => ({

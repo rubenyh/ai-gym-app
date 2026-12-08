@@ -69,6 +69,15 @@ export function createRepositories(db: Db, opts: RepositoryOptions = {}): LocalR
         sync.setRewardSummary(parse(rewardSummary, summary, 'reward summary'));
       },
     },
+    celebrations: {
+      seenKeys: () => db.select({ key: s.celebrationsSeen.key }).from(s.celebrationsSeen).all().map((r) => r.key),
+      markSeen(keys) {
+        if (!keys.length) return;
+        const seenAt = ctx.now().toISOString();
+        // Local UI state only: no outbox op (never synced).
+        ctx.mutate((tx) => tx.insert(s.celebrationsSeen).values(keys.map((key) => ({ key, seenAt }))).onConflictDoNothing().run());
+      },
+    },
     sync,
     subscribe(listener) {
       listeners.add(listener);

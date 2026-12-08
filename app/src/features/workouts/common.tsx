@@ -8,6 +8,8 @@ import type { SessionDoc } from '@/domain/contracts';
 import type { SyncMeta } from '@/domain/repositories';
 import type { WeightUnit } from '@/domain/units';
 import { useAccount } from '@/features/account/account-provider';
+import { en } from '@/i18n/en';
+import { useT } from '@/i18n';
 
 /** Display/input unit from the cached account settings (SETTINGS-01); storage stays in grams. */
 export function useWeightUnit(): WeightUnit {
@@ -17,20 +19,21 @@ export function useWeightUnit(): WeightUnit {
 
 /** Pending/conflict indicator for one aggregate (NFR-09). Local data is saved either way. */
 export function SyncBadge({ meta }: { meta: SyncMeta | null | undefined }) {
+  const t = useT();
   if (!meta) return null;
   if (meta.conflict) {
     return (
       <SmallButton
-        label="Needs review"
-        accessibilityLabel="Sync conflict, needs review. Open sync status"
+        label={t('logger.needsReview')}
+        accessibilityLabel={t('logger.needsReviewA11y')}
         onPress={() => router.push('/sync-status')}
       />
     );
   }
   if (meta.pendingOps > 0) {
     return (
-      <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Saved on this device, pending sync">
-        Pending sync
+      <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={t('logger.pendingSyncA11y')}>
+        {t('logger.pendingSync')}
       </ThemedText>
     );
   }
@@ -56,9 +59,9 @@ export function formatClock(ms: number): string {
   return `${h > 0 ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
 }
 
-export function confirmDestructive(title: string, message: string, confirmLabel: string, onConfirm: () => void) {
+export function confirmDestructive(title: string, message: string, confirmLabel: string, onConfirm: () => void, cancelLabel = 'Cancel') {
   Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
+    { text: cancelLabel, style: 'cancel' },
     { text: confirmLabel, style: 'destructive', onPress: onConfirm },
   ]);
 }
@@ -67,7 +70,8 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export const REPS_REQUIRED = 'Enter reps above 0 before completing this set.';
+/** English text of the reps-required message (the UI itself reads it through i18n). */
+export const REPS_REQUIRED = en['logger.repsRequired'];
 
 /** Parses a reps field: null when empty, NaN when invalid. */
 export function parseReps(text: string): number | null {

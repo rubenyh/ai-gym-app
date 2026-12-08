@@ -22,6 +22,13 @@
       "when": 1795639853690,
       "tag": "0002_m3_account_settings_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796056875914,
+      "tag": "0003_ui_celebrations",
+      "breakpoints": true
     }
   ]
 }

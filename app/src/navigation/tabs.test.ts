@@ -8,6 +8,16 @@ describe('tab shell config', () => {
     expect(TABS.map((t) => t.label)).toEqual(['Home', 'Workouts', 'Coach', 'Community', 'Progress']);
   });
 
+  it('has a label key per tab in the same order', () => {
+    expect(TABS.map((t) => t.labelKey)).toEqual([
+      'tabs.home',
+      'tabs.workouts',
+      'tabs.coach',
+      'tabs.community',
+      'tabs.progress',
+    ]);
+  });
+
   it('has unique route names', () => {
     const names = TABS.map((t) => t.name);
     expect(new Set(names).size).toBe(names.length);

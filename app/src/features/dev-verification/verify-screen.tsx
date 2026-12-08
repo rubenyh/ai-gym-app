@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
-import { RivePet } from '@/components/characters/rive-pet';
+import ratingRiv from '@/assets/rive/rating.riv';
+import { RiveCharacter } from '@/components/characters/rive-character';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -92,17 +93,31 @@ function StaticCharacter({ reason }: { reason: string }) {
   );
 }
 
+// The sample's default View Model exposes a `rating` number (stars); it proves the data-binding pipeline.
+const RATING_VALUES = { numbers: { rating: 3 }, booleans: {} };
+const RATING_FRAME = { width: 160, height: 120 };
+
 export function RiveProbe() {
   const reduceMotion = useReducedMotion();
   const [forceFallback, setForceFallback] = useState(false);
   const [viewError, setViewError] = useState<string | null>(null);
 
-  // Same platform adapter as the pet (native runtime on Android/iOS, canvas runtime on web).
+  // Same platform adapter as the characters (native runtime on Android/iOS, canvas runtime on web).
   let body: React.ReactNode;
   if (forceFallback) body = <StaticCharacter reason="forced for testing" />;
   else if (reduceMotion) body = <StaticCharacter reason="reduced motion" />;
   else if (viewError !== null) body = <StaticCharacter reason={viewError} />;
-  else body = <RivePet stage={3} onFail={(reason) => setViewError(reason ?? 'Rive failed to load')} />;
+  else
+    body = (
+      <RiveCharacter
+        file={ratingRiv}
+        values={RATING_VALUES}
+        label="Rive sample: rating 3 of 5"
+        size={RATING_FRAME}
+        testID="pet-rive"
+        onFail={(reason) => setViewError(reason ?? 'Rive failed to load')}
+      />
+    );
 
   return (
     <>
