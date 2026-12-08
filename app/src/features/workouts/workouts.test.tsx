@@ -603,6 +603,44 @@ describe('SessionDetailScreen delete', () => {
   });
 });
 
+describe('SessionDetailScreen edit', () => {
+  it('opens the editor without structuredClone (missing on some Hermes builds)', async () => {
+    mockState.session = { ...makeSession({ reps: 5, completed: true }), status: 'completed', completedAt: new Date(T0 + 60_000).toISOString() };
+    const clone = globalThis.structuredClone;
+    // @ts-expect-error simulate an engine without structuredClone
+    delete globalThis.structuredClone;
+    try {
+      await render(<SessionDetailScreen sessionId={SESSION_ID} />);
+      await fireEvent.press(screen.getByText('Edit workout'));
+      expect(screen.getByText('Save changes')).toBeTruthy();
+    } finally {
+      Object.defineProperty(globalThis, 'structuredClone', { value: clone, configurable: true, writable: true });
+    }
+  });
+});
+
+describe('WorkoutsHome coach suggestion (D-39)', () => {
+  const saved = process.env.EXPO_PUBLIC_COACH_API_URL;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.EXPO_PUBLIC_COACH_API_URL;
+    else process.env.EXPO_PUBLIC_COACH_API_URL = saved;
+  });
+
+  it('hides the "ask the coach" suggestion when the build has no coach service', async () => {
+    delete process.env.EXPO_PUBLIC_COACH_API_URL;
+    await render(<WorkoutsHome />);
+    expect(screen.queryByText('Ask')).toBeNull();
+    expect(screen.queryByText(/can build you a routine/)).toBeNull();
+  });
+
+  it('offers it, opening the Coach tab, when the coach service is configured', async () => {
+    process.env.EXPO_PUBLIC_COACH_API_URL = 'https://coach.example';
+    await render(<WorkoutsHome />);
+    await fireEvent.press(screen.getByText('Ask'));
+    expect(router.navigate).toHaveBeenCalledWith('/coach');
+  });
+});
+
 describe('WorkoutsHome', () => {
   it('offers resume or discard when a workout is already active', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

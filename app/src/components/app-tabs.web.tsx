@@ -14,10 +14,10 @@ import { petStageForLevel } from '@/features/gamification/rules';
 import { ActiveSessionBar } from '@/features/workouts/active-session-bar';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
-import { TABS } from '@/navigation/tabs';
+import { visibleTabs } from '@/navigation/tabs';
 
 /*
- * Web tab shell: same TABS config as native. Below `layout.railBreakpoint` it is a bottom bar in the page flow (the
+ * Web tab shell: same TABS config (and availability rule) as native. Below `layout.railBreakpoint` it is a bottom bar in the page flow (the
  * native-tabs web fallback is a floating top bar that covered each screen's title on phone-width windows);
  * from `layout.railBreakpoint` up it is the design's left rail (wordmark, sections, team card, account row) with
  * content capped at `layout.desktopMaxWidth`.
@@ -118,7 +118,7 @@ export default function AppTabs() {
           { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         ])}>
         {rail ? <ThemedText style={styles.wordmark}>AI Gym</ThemedText> : null}
-        {TABS.map((tab) => (
+        {visibleTabs().map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} href={(tab.name === 'index' ? '/' : `/${tab.name}`) as Href} asChild>
             <TabButton label={t(tab.labelKey)} icon={tab.icon.web} vertical={rail} />
           </TabTrigger>

@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import { Button, Choice, FormMessage, FormScreen, linkTarget, TextField } from '@/components/form';
 import { ThemedText } from '@/components/themed-text';
 import { useLocalQuery, useRepositories, useSyncEngine } from '@/db/repositories-context';
+import { isCoachAvailable } from '@/services/coach-config';
 import { supabase } from '@/services/supabase/client';
 
 import { useAccount } from './account-provider';
@@ -124,9 +125,12 @@ export function SettingsScreen() {
         <Button label="Change handle" variant="secondary" onPress={saveHandle} busy={busy} />
       ) : null}
       <AvatarPicker userId={account.profile.id} avatarPath={account.profile.avatarPath} onChanged={refresh} />
-      <Link href="/coach-draft/profile" accessibilityRole="button" style={linkTarget}>
-        <ThemedText type="linkPrimary">Training profile (private)</ThemedText>
-      </Link>
+      {/* The training profile only feeds the coach; hidden with it when the build has no coach service (D-39). */}
+      {isCoachAvailable() ? (
+        <Link href="/coach-draft/profile" accessibilityRole="button" style={linkTarget}>
+          <ThemedText type="linkPrimary">Training profile (private)</ThemedText>
+        </Link>
+      ) : null}
       <Link href="/sync-status" accessibilityRole="button" style={linkTarget}>
         <ThemedText type="linkPrimary">Sync status</ThemedText>
       </Link>

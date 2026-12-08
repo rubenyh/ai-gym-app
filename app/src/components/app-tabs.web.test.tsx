@@ -34,6 +34,16 @@ function setWidth(width: number) {
   jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
 }
 
+const savedCoachUrl = process.env.EXPO_PUBLIC_COACH_API_URL;
+// The layout tests below cover the full five-tab shell, i.e. a build with the coach service configured.
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_COACH_API_URL = 'https://coach.example';
+});
+afterAll(() => {
+  if (savedCoachUrl === undefined) delete process.env.EXPO_PUBLIC_COACH_API_URL;
+  else process.env.EXPO_PUBLIC_COACH_API_URL = savedCoachUrl;
+});
+
 describe('AppTabs (web)', () => {
   it('renders a vertical side rail with the wordmark at desktop width', async () => {
     setWidth(1280);
@@ -88,5 +98,25 @@ describe('AppTabs (web)', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.filter((t) => t.props['aria-current'] === 'page')).toHaveLength(1);
     expect(tabs[0].props['aria-current']).toBe('page');
+  });
+});
+
+describe('AppTabs (web) without a coach service (D-39)', () => {
+  beforeEach(() => {
+    delete process.env.EXPO_PUBLIC_COACH_API_URL;
+  });
+
+  it.each([390, 1440])('shows four tabs and no Coach at %i px', async (width) => {
+    setWidth(width);
+    await render(<AppTabs />);
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    for (const label of ['Home', 'Workouts', 'Community', 'Progress']) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByText('Coach')).toBeNull();
+  });
+
+  it('still shows the chosen coach on the rail team card', async () => {
+    setWidth(1440);
+    await render(<AppTabs />);
+    expect(screen.getByText('Coach: Vale · Change')).toBeTruthy();
   });
 });
