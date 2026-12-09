@@ -42,7 +42,7 @@ never end up in the build:
 rm -rf dist
 EXPO_PUBLIC_SUPABASE_URL=https://tueznndzxhloxncwnclz.supabase.co \
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from app/eas.json> \
-EXPO_PUBLIC_COACH_API_URL=https://ai-gym-coach-api.vercel.app \
+EXPO_PUBLIC_COACH_API_URL=https://coach-api-cyan.vercel.app \
 npx expo export -p web
 ```
 
@@ -202,15 +202,16 @@ inside the package (`coach_api/assets/`, kept identical to the app's copy by `te
 `.vercelignore` keeps `.env`, `.venv` and tests out of the upload. **Verified locally:** `uvicorn index:app` answers
 `/health` with `providerConfigured: true` and 1324 exercises. Hobby is for non-commercial use, which fits the course.
 
-**Deployed 2026-12-08:** project `ai-gym-coach-api`, production URL **https://ai-gym-coach-api.vercel.app**. Checked: `/health` 200 with
+**Deployed 2026-12-08:** project `coach-api`, production URL **https://coach-api-cyan.vercel.app**. Checked: `/health` 200 with
 1324 exercises; no token and an invalid token both 401 (verified against hosted Supabase Auth); CORS preflight allowed
 for the Pages site and `aigym://app`, refused (400) for any other origin; `.env.local` is not served. The five Config
-variables are set; `OPENAI_API_KEY` (Secret) is set by the user, then a redeploy (`deploy --prod`) applies it.
+variables and the `OPENAI_API_KEY` Secret (set by the user) are in place; after the redeploy `/health` reports
+`providerConfigured: true`. The project is `coach-api`, the one the main checkout is linked to.
 
 ```bash
 cd services/coach-api
 npx vercel@66.6.0 login
-npx vercel@66.6.0 link --yes --project ai-gym-coach-api
+npx vercel@66.6.0 link --yes --project coach-api
 # Public values (Config):
 npx vercel@66.6.0 env add SUPABASE_URL --environment production --value https://tueznndzxhloxncwnclz.supabase.co --no-sensitive --yes
 npx vercel@66.6.0 env add SUPABASE_ANON_KEY --environment production --value <anon key from app/eas.json> --no-sensitive --yes
@@ -219,7 +220,7 @@ npx vercel@66.6.0 env add OPENAI_MODEL --environment production --value gpt-6-lu
 npx vercel@66.6.0 env add COACH_CORS_ORIGINS --environment production --value "https://ai-gym-app-curso.pages.dev,aigym://app" --no-sensitive --yes
 # Secret: no --value, so the key is typed at the prompt and never lands in shell history.
 npx vercel@66.6.0 env add OPENAI_API_KEY --environment production --sensitive
-npx vercel@66.6.0 deploy --prod      # prints https://ai-gym-coach-api.vercel.app (or similar)
+npx vercel@66.6.0 deploy --prod      # prints the production URL
 curl https://<deployment-host>/health    # providerConfigured: true, catalogSize: 1324
 ```
 
