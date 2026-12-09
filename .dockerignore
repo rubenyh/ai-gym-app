@@ -1,0 +1,5 @@
+# Allowlist: only what services/coach-api/Dockerfile copies.
+*
+!services/coach-api/pyproject.toml
+!services/coach-api/coach_api
+**/__pycache__

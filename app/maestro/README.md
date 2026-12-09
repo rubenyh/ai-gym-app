@@ -12,7 +12,7 @@ Accounts: create two confirmed users first (sign up, open the Mailpit link at ht
 maestro test -e EMAIL=a@example.test -e PASSWORD=... maestro/01-auth.yaml
 maestro test -e EMAIL=a@example.test -e PASSWORD=... maestro/02-offline-workout-recovery.yaml
 maestro test maestro/03-sync.yaml
-maestro test maestro/04-coach-approval.yaml      # needs the coach service + GEMINI key (O-08)
+maestro test maestro/04-coach-approval.yaml      # needs the coach service + OpenAI key (O-08)
 maestro test maestro/05-publication.yaml
 ```
 

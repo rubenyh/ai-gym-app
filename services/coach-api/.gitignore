@@ -3,3 +3,6 @@
 build/
 .pytest_cache/
 __pycache__/
+# Vercel CLI link state and pulled env (VERCEL_OIDC_TOKEN)
+.vercel/
+.env*

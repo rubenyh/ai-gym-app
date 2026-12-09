@@ -20,7 +20,8 @@ HTTP contract: `coachDraftRequest`/`coachDraftResponse` in [app/src/domain/contr
 - Late results: `coach_save_draft` only changes a `pending` draft, so a cancelled or timed-out draft is never flipped
   to `ready`; responses report the stored state.
 - Training bounds: `DRAFT_RULES` (versioned) in [coach_api/config.py](coach_api/config.py). Not medical guarantees.
-- Model: Gemini via `google-genai`, model name from `GEMINI_MODEL` (open decision O-08). Missing key or model →
+- Model: OpenAI Chat Completions with JSON-schema output via `openai` (`max_retries=0`, so each call is one HTTP
+  request inside the budget), model name from `OPENAI_MODEL` (O-08). Missing key or model →
   `503 coach_unavailable`. No fake provider exists outside tests.
 
 ## Setup (Python 3.12)
@@ -54,7 +55,7 @@ cd services/coach-api && .venv/Scripts/python -m pytest -q tests/test_integratio
 ## Run locally
 
 Set the server-only variables from the repo-root [.env.example](../../.env.example) in your shell
-(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, optional `COACH_*` limits), then:
+(`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`, optional `COACH_*` limits), then:
 
 ```sh
 .venv/Scripts/python -m uvicorn coach_api.main:app_factory --factory --host 127.0.0.1 --port 8000
@@ -62,3 +63,20 @@ Set the server-only variables from the repo-root [.env.example](../../.env.examp
 
 `GET /health` reports whether a provider and the catalog (`app/assets/catalog/exercises.v1.json`) are loaded.
 Logs carry draft IDs, statuses and error codes only, never tokens or profile/request text.
+
+## Hosting (O-09)
+
+Hosted on Vercel Hobby (free): `index.py` exposes `app`, `vercel.json` sets `maxDuration`. Steps and env vars:
+[RELEASE.md section 9](../../docs/guides/RELEASE.md). The exercise catalog ships in `coach_api/assets/` (a copy of
+`app/assets/catalog/exercises.v1.json`; `tests/test_catalog_copy.py` fails if they differ).
+
+Container for local runs or another host, from the repo root (the root `.dockerignore` allowlists only the service):
+
+```sh
+docker build -f services/coach-api/Dockerfile -t coach-api .
+docker run -p 8000:8000 --env-file .env coach-api   # repo-root .env from .env.example (gitignored)
+```
+
+The image listens on `$PORT` (default 8000). `.env` is never in the image (allowlist).
+Secrets: on a host, use its secret/env settings; never pass them as build arguments, `-e KEY=value` on the command line
+(shell history) or bake them into the image. `/health` and the logs never print them.

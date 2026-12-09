@@ -42,7 +42,7 @@ never end up in the build:
 rm -rf dist
 EXPO_PUBLIC_SUPABASE_URL=https://tueznndzxhloxncwnclz.supabase.co \
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon key from app/eas.json> \
-EXPO_PUBLIC_COACH_API_URL= \
+EXPO_PUBLIC_COACH_API_URL=https://coach-api-cyan.vercel.app \
 npx expo export -p web
 ```
 
@@ -192,3 +192,45 @@ Results (rebuilt from `ca10b98`, the merge of PR #6):
 The README screenshots `docs/images/web-inicio.png` and `docs/images/windows-inicio.png` were replaced (the old ones
 showed the Coach tab); `android-resumen.png` shows no tabs and stays.
 
+
+## 9. Coach service on Vercel (O-09) — deployed 2026-12-08
+
+Free hosting: Vercel Hobby (Python functions, up to 300 s per request; the coach budget is 90 s, `vercel.json` sets
+`maxDuration` 120). Cloudflare Containers was dropped because it needs the paid Workers plan. The Vercel project root
+is `services/coach-api`: `index.py` exposes `app`, dependencies come from `pyproject.toml`, the exercise catalog ships
+inside the package (`coach_api/assets/`, kept identical to the app's copy by `tests/test_catalog_copy.py`), and
+`.vercelignore` keeps `.env`, `.venv` and tests out of the upload. **Verified locally:** `uvicorn index:app` answers
+`/health` with `providerConfigured: true` and 1324 exercises. Hobby is for non-commercial use, which fits the course.
+
+**Deployed 2026-12-08:** project `coach-api`, production URL **https://coach-api-cyan.vercel.app**. Checked: `/health` 200 with
+1324 exercises; no token and an invalid token both 401 (verified against hosted Supabase Auth); CORS preflight allowed
+for the Pages site and `aigym://app`, refused (400) for any other origin; `.env.local` is not served. The five Config
+variables and the `OPENAI_API_KEY` Secret (set by the user) are in place; after the redeploy `/health` reports
+`providerConfigured: true`. The project is `coach-api`, the one the main checkout is linked to.
+
+The `coach-api` project is connected to the GitHub repo with Root Directory `services/coach-api`: every push to
+`main` deploys production and every PR branch gets a preview, so the CLI `deploy` above is only needed for manual
+deploys.
+
+```bash
+cd services/coach-api
+npx vercel@66.6.0 login
+npx vercel@66.6.0 link --yes --project coach-api
+# Public values (Config):
+npx vercel@66.6.0 env add SUPABASE_URL --environment production --value https://tueznndzxhloxncwnclz.supabase.co --no-sensitive --yes
+npx vercel@66.6.0 env add SUPABASE_ANON_KEY --environment production --value <anon key from app/eas.json> --no-sensitive --yes
+npx vercel@66.6.0 env add COACH_PROVIDER --environment production --value openai --no-sensitive --yes
+npx vercel@66.6.0 env add OPENAI_MODEL --environment production --value gpt-6-luna --no-sensitive --yes
+npx vercel@66.6.0 env add COACH_CORS_ORIGINS --environment production --value "https://ai-gym-app-curso.pages.dev,aigym://app" --no-sensitive --yes
+# Secret: no --value, so the key is typed at the prompt and never lands in shell history.
+npx vercel@66.6.0 env add OPENAI_API_KEY --environment production --sensitive
+npx vercel@66.6.0 deploy --prod      # prints the production URL
+curl https://<deployment-host>/health    # providerConfigured: true, catalogSize: 1324
+```
+
+Set a monthly spend limit in the OpenAI dashboard (O-08); the database caps stay (10 requests/hour per user,
+200/day). A changed env var applies to the next deployment.
+
+Then turn the coach on in the clients (D-39): set `EXPO_PUBLIC_COACH_API_URL=https://<deployment-host>` in the web
+export (section 2) and redeploy Pages, add it to `build.preview.env` in `app/eas.json` and rebuild the APK, and rebuild
+the Windows installer from the new export. Check with `app/maestro/04-coach-approval.yaml`.

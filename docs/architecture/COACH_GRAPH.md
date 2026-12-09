@@ -17,7 +17,7 @@ sequenceDiagram
     participant App as Expo app
     participant API as Coach API (FastAPI)
     participant G as LangGraph run
-    participant LLM as Gemini (O-08)
+    participant LLM as OpenAI (O-08)
     participant DB as Supabase (user token, RLS)
 
     U->>App: Profile form + request text

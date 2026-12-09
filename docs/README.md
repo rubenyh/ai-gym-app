@@ -26,7 +26,7 @@ Older references (SQL comments in applied migrations, commit messages) use the p
 
 - **Confirmed**: explicitly selected by the user, including Expo, Supabase, SQLite, hybrid coaching, social features, and animation responsibilities.
 - **Implementation default**: proposed engineering behavior that can be implemented without further product discovery, but is not an independently confirmed user preference. Examples: exact XP formula, pet thresholds, component libraries, and synchronization protocol.
-- **Open dependency**: illustration reuse rights, actual character assets, compatible package versions, exact Gemini model, and hosting configuration.
+- **Open dependency**: illustration reuse rights, actual character assets, compatible package versions, exact OpenAI model ID, and hosting configuration.
 
 Do not represent an open dependency as resolved. Specific numerical rewards and performance targets are configurable prototype defaults. Requirements use “must” to define the intended implementation baseline; defaults remain adjustable.
 
