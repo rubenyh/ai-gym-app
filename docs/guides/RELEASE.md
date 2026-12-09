@@ -208,6 +208,10 @@ for the Pages site and `aigym://app`, refused (400) for any other origin; `.env.
 variables and the `OPENAI_API_KEY` Secret (set by the user) are in place; after the redeploy `/health` reports
 `providerConfigured: true`. The project is `coach-api`, the one the main checkout is linked to.
 
+The `coach-api` project is connected to the GitHub repo with Root Directory `services/coach-api`: every push to
+`main` deploys production and every PR branch gets a preview, so the CLI `deploy` above is only needed for manual
+deploys.
+
 ```bash
 cd services/coach-api
 npx vercel@66.6.0 login
